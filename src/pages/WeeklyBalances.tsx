@@ -90,7 +90,7 @@ export default function WeeklyBalances() {
       </Topbar>
       <div className="content">
 
-        <div className="headline">
+        <div className="headline" style={{ gridTemplateColumns: '1fr auto auto auto' }}>
           <div className="headline-main">
             <div className="headline-lbl">owed to us · last stored week (USD clients)</div>
             <div className="headline-val">{isLoading ? '—' : formatUsd(usdNow(), { decimals: 0 })}</div>
