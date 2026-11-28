@@ -98,6 +98,7 @@ export default function Sidebar() {
       <div className="sidebar-section">
         <div className="sidebar-section-label">Finance</div>
         <NavItem to="/balances" icon="ti-credit-card" label="Balances" />
+        <NavItem to="/weekly-balances" icon="ti-chart-line" label="Weekly balances" />
         <NavItem to="/invoices" icon="ti-receipt" label="Invoices" />
         <NavItem to="/cash-handover" icon="ti-wallet" label="Cash handover" />
         {canSeeExpenses && <NavItem to="/expenses" icon="ti-receipt-tax" label="Expenses" />}

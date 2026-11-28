@@ -1,0 +1,205 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { buildDateFilter } from '../reports/reports.service';
+import { ClientBalanceService } from './client-balance.service';
+
+const BUSINESS_TIMEZONE = 'Asia/Beirut';
+/** Weeks filled in on the very first run, so the page has history right away. */
+export const INITIAL_BACKFILL_WEEKS = 12;
+/** Most weeks a single catch-up run will fill after a long downtime. */
+export const MAX_CATCHUP_WEEKS = 12;
+/** Clients whose balance is computed in parallel. */
+const CLIENT_CHUNK = 10;
+
+/** Today's calendar date in Beirut as YYYY-MM-DD. */
+export function businessToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: BUSINESS_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+/** Add whole days to a YYYY-MM-DD string. */
+export function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** 0 = Sunday … 6 = Saturday, for a YYYY-MM-DD string. */
+export function weekdayOf(date: string): number {
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
+/**
+ * The Sunday of the most recent week that has ended. Weeks run Monday–Sunday.
+ * On a Sunday, `includeToday` (the Sunday-night job) counts today's week as
+ * ended; otherwise the latest ended week is the previous one.
+ */
+export function lastWeekEnding(today: string, includeToday: boolean): string {
+  const wd = weekdayOf(today);
+  if (wd === 0) return includeToday ? today : addDays(today, -7);
+  return addDays(today, -wd);
+}
+
+export interface WeeklyBalanceClientRow {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  type: string;
+  currency: string;
+  isActive: boolean;
+  /** Balance the week before the first shown week (to colour the first column). */
+  before: string | null;
+  /** One entry per `weeks` item; null = client didn't exist yet that week. */
+  balances: (string | null)[];
+}
+
+export interface WeeklyBalancesResponse {
+  /** Week-ending Sundays (YYYY-MM-DD), oldest first. */
+  weeks: string[];
+  /** When the newest snapshot was written (ISO), or null if none yet. */
+  lastRunAt: string | null;
+  clients: WeeklyBalanceClientRow[];
+}
+
+@Injectable()
+export class WeeklyBalancesService {
+  private readonly logger = new Logger(WeeklyBalancesService.name);
+  private running: Promise<string[]> | null = null;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly balances: ClientBalanceService,
+  ) {}
+
+  /**
+   * Store every client's balance as of the end of `weekEnding` (a Sunday).
+   * Uses the same formula as the live balance (ClientBalanceService with an
+   * as-of bound), so a week computed late (after downtime) gets exactly the
+   * same numbers it would have had on Sunday night. Re-running a week
+   * replaces its rows. Clients created after that week are skipped.
+   * @returns number of clients stored
+   */
+  async snapshotWeek(weekEnding: string): Promise<number> {
+    const asOf = buildDateFilter(undefined, weekEnding) as { lte: Date; businessLt: Date };
+    const clients = await this.prisma.client.findMany({
+      where: { createdAt: { lt: asOf.businessLt } },
+      select: { id: true, currency: true },
+    });
+
+    const rows: { clientId: string; weekEnding: Date; balance: string; currency: typeof clients[number]['currency'] }[] = [];
+    for (let i = 0; i < clients.length; i += CLIENT_CHUNK) {
+      const chunk = clients.slice(i, i + CLIENT_CHUNK);
+      const results = await Promise.all(chunk.map((c) => this.balances.computeBalance(c.id, undefined, asOf)));
+      chunk.forEach((c, j) =>
+        rows.push({ clientId: c.id, weekEnding: asOf.lte, balance: results[j].toFixed(2), currency: c.currency }),
+      );
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.clientWeeklyBalance.deleteMany({ where: { weekEnding: asOf.lte } }),
+      this.prisma.clientWeeklyBalance.createMany({ data: rows }),
+    ]);
+    return rows.length;
+  }
+
+  /**
+   * Fill in every ended week that has no snapshot yet (first run: the last
+   * INITIAL_BACKFILL_WEEKS weeks). With `sundayNight`, today's week is
+   * treated as ended and is always (re)written.
+   * @returns the week-ending dates written
+   */
+  run(opts: { sundayNight?: boolean; now?: Date } = {}): Promise<string[]> {
+    if (this.running) return this.running;
+    this.running = this.doRun(opts).finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  private async doRun({ sundayNight = false, now = new Date() }: { sundayNight?: boolean; now?: Date }): Promise<string[]> {
+    const target = lastWeekEnding(businessToday(now), sundayNight);
+    const latest = await this.prisma.clientWeeklyBalance.findFirst({
+      orderBy: { weekEnding: 'desc' },
+      select: { weekEnding: true },
+    });
+
+    const earliestAllowed = addDays(target, -7 * (MAX_CATCHUP_WEEKS - 1));
+    let start = latest
+      ? addDays(latest.weekEnding.toISOString().slice(0, 10), 7)
+      : addDays(target, -7 * (INITIAL_BACKFILL_WEEKS - 1));
+    if (start < earliestAllowed) start = earliestAllowed;
+    // Sunday night always rewrites this week, even if it was already stored.
+    if (sundayNight && start > target) start = target;
+
+    const written: string[] = [];
+    for (let week = start; week <= target; week = addDays(week, 7)) {
+      const count = await this.snapshotWeek(week);
+      written.push(week);
+      this.logger.log(`Weekly balances stored for week ending ${week} (${count} clients)`);
+    }
+    return written;
+  }
+
+  /** The last `weeks` stored weeks, one row per client, oldest week first. */
+  async list(weeks: number): Promise<WeeklyBalancesResponse> {
+    // One extra week so the first shown column can be compared too.
+    const weekRows = await this.prisma.clientWeeklyBalance.findMany({
+      distinct: ['weekEnding'],
+      orderBy: { weekEnding: 'desc' },
+      take: weeks + 1,
+      select: { weekEnding: true },
+    });
+    const allWeeks = weekRows.map((w) => w.weekEnding.toISOString().slice(0, 10)).reverse();
+    const hasBefore = allWeeks.length > weeks;
+    const shownWeeks = hasBefore ? allWeeks.slice(1) : allWeeks;
+    if (allWeeks.length === 0) return { weeks: [], lastRunAt: null, clients: [] };
+
+    const [rows, last] = await Promise.all([
+      this.prisma.clientWeeklyBalance.findMany({
+        where: { weekEnding: { in: weekRows.map((w) => w.weekEnding) } },
+        select: {
+          weekEnding: true,
+          balance: true,
+          currency: true,
+          client: { select: { id: true, name: true, nameAr: true, type: true, isActive: true } },
+        },
+      }),
+      this.prisma.clientWeeklyBalance.findFirst({ orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
+    ]);
+
+    const byClient = new Map<string, WeeklyBalanceClientRow>();
+    for (const r of rows) {
+      let row = byClient.get(r.client.id);
+      if (!row) {
+        row = {
+          id: r.client.id,
+          name: r.client.name,
+          nameAr: r.client.nameAr,
+          type: r.client.type,
+          currency: r.currency,
+          isActive: r.client.isActive,
+          before: null,
+          balances: shownWeeks.map(() => null),
+        };
+        byClient.set(r.client.id, row);
+      }
+      const week = r.weekEnding.toISOString().slice(0, 10);
+      const idx = shownWeeks.indexOf(week);
+      if (idx >= 0) {
+        row.balances[idx] = r.balance.toString();
+        row.currency = r.currency; // newest week wins if it ever changed
+      } else {
+        row.before = r.balance.toString();
+      }
+    }
+
+    const clients = [...byClient.values()]
+      .filter((c) => c.balances.some((b) => b !== null))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { weeks: shownWeeks, lastRunAt: last?.createdAt.toISOString() ?? null, clients };
+  }
+}

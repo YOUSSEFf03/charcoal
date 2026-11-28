@@ -957,8 +957,31 @@ model Client {
   fillJobs       FillJob[]
   locations      ClientLocation[]
   openingBalance ClientOpeningBalance?
+  weeklyBalances ClientWeeklyBalance[]
 
   @@map("clients")
+}
+
+/// Weekly balance history (2026-11-28): one row per client per week, the
+/// client's balance as of the END of that week (Sunday, Asia/Beirut), in the
+/// client's own currency. Written by WeeklyBalancesScheduler on Sunday night
+/// (and caught up after downtime). This is HISTORY for the "Weekly balances"
+/// page only — the live balance is still always computed on the fly
+/// (ClientBalanceService, CONSTRAINT 15) and never read from here.
+model ClientWeeklyBalance {
+  id         String   @id @default(uuid())
+  clientId   String
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// The Sunday the week ends on (weeks run Monday–Sunday).
+  weekEnding DateTime @db.Date
+  /// Signed: positive = client owes us, negative = client has a credit.
+  balance    Decimal  @db.Decimal(14, 2)
+  currency   Currency
+  createdAt  DateTime @default(now())
+
+  @@unique([clientId, weekEnding])
+  @@index([weekEnding])
+  @@map("client_weekly_balances")
 }
 
 /// Go-live opening balance — what a client already owed (or was owed) from
