@@ -84,7 +84,7 @@ export class WeeklyBalancesService {
    * @returns number of clients stored
    */
   async snapshotWeek(weekEnding: string): Promise<number> {
-    const asOf = buildDateFilter(undefined, weekEnding) as { lte: Date; businessLt: Date };
+    const asOf = { ...(buildDateFilter(undefined, weekEnding) as { lte: Date; businessLt: Date }), byEntryTime: true };
     const clients = await this.prisma.client.findMany({
       where: { createdAt: { lt: asOf.businessLt } },
       select: { id: true, currency: true },

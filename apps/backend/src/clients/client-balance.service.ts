@@ -47,14 +47,24 @@ export class ClientBalanceService {
    *   produces for its `to` bound — pass that function's output directly.
    *   Omitted (the default) computes the live, current balance exactly as
    *   before this parameter existed.
+   *   `byEntryTime` (weekly balances, 2026-11-28): bound payments, fill
+   *   pickups and the opening balance by when they were ENTERED (createdAt <
+   *   businessLt) instead of their user-chosen `date`. Invoices can't be
+   *   backdated (issuedAt = time of entry), so a payment backdated to before
+   *   its invoice would otherwise show a false credit at that week's end.
+   *   This gives "the balance as the app showed it at that moment".
    * @returns Decimal where positive = client owes money, negative = credit
    */
   async computeBalance(
     clientId: string,
     tx?: Prisma.TransactionClient,
-    asOf?: { lte: Date; businessLt: Date },
+    asOf?: { lte: Date; businessLt: Date; byEntryTime?: boolean },
   ): Promise<Decimal> {
     const db = tx ?? this.prisma;
+    // Bound for the user-dated rows (payments, fill pickups, opening balance).
+    const datedBound = !asOf ? {}
+      : asOf.byEntryTime ? { createdAt: { lt: asOf.businessLt } }
+      : { date: { lte: asOf.lte } };
 
     const [invoices, fillPickups, payments, opening] = await Promise.all([
       (db as any).invoice.findMany({
@@ -70,16 +80,16 @@ export class ClientBalanceService {
           clientId,
           exitType: 'client_bags_fill',
           amount: { not: null },
-          ...(asOf ? { date: { lte: asOf.lte } } : {}),
+          ...datedBound,
         },
         select: { amount: true },
       }),
       (db as any).payment.findMany({
-        where: { clientId, ...(asOf ? { date: { lte: asOf.lte } } : {}) },
+        where: { clientId, ...datedBound },
         select: { amount: true },
       }),
       (db as any).clientOpeningBalance.findFirst({
-        where: { clientId, ...(asOf ? { date: { lte: asOf.lte } } : {}) },
+        where: { clientId, ...datedBound },
         select: { amount: true },
       }),
     ]);
