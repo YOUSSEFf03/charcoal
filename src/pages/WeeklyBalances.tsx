@@ -56,16 +56,21 @@ export default function WeeklyBalances() {
   const runNow = useRunWeeklyBalances()
 
   const all = data?.clients ?? []
-  // Clients that had a balance at some point in the shown weeks.
-  const withBalance = all.filter(c => [c.before, ...c.balances].some(b => b != null && Math.abs(parseFloat(b)) >= 0.005))
+  // Clients that had a balance at some point in the shown weeks, or have one now.
+  const withBalance = all.filter(c => [c.before, ...c.balances, c.now].some(b => b != null && Math.abs(parseFloat(b)) >= 0.005))
   const base = showZero ? all : withBalance
-  const rows = base.map(c => ({ c, ...latestTrend(c) }))
+  const rows = base.map(c => {
+    const lastStored = c.balances.length ? c.balances[c.balances.length - 1] : null
+    const nowTrend = trendOf(lastStored, c.now)
+    return { c, ...latestTrend(c), nowTrend, sinceSunday: nowTrend ? parseFloat(c.now) - parseFloat(lastStored!) : null }
+  })
 
   const count = (t: Trend) => rows.filter(r => r.trend === t).length
-  const usdNow = (t?: Trend) => rows
-    .filter(r => r.c.currency === 'USD' && (!t || r.trend === t))
-    .reduce((s, r) => s + parseFloat(r.c.balances[r.c.balances.length - 1] ?? '0'), 0)
-  const usdChange = rows.filter(r => r.c.currency === 'USD').reduce((s, r) => s + (r.change ?? 0), 0)
+  const usdRows = rows.filter(r => r.c.currency === 'USD')
+  const usdTotalNow = usdRows.reduce((s, r) => s + parseFloat(r.c.now), 0)
+  const usdSinceSunday = usdRows.reduce((s, r) => s + (r.sinceSunday ?? 0), 0)
+  const usdChange = usdRows.reduce((s, r) => s + (r.change ?? 0), 0)
+  const signedUsd = (n: number) => `${n > 0 ? '+' : ''}${formatUsd(n, { decimals: 0 })}`
 
   const q = search.trim().toLowerCase()
   const shown = rows
@@ -92,10 +97,10 @@ export default function WeeklyBalances() {
 
         <div className="headline" style={{ gridTemplateColumns: '1fr auto auto auto' }}>
           <div className="headline-main">
-            <div className="headline-lbl">owed to us · last stored week (USD clients)</div>
-            <div className="headline-val">{isLoading ? '—' : formatUsd(usdNow(), { decimals: 0 })}</div>
+            <div className="headline-lbl">owed to us now (USD clients)</div>
+            <div className="headline-val">{isLoading ? '—' : formatUsd(usdTotalNow, { decimals: 0 })}</div>
             <div className="headline-sub">
-              {isLoading ? '' : `${usdChange > 0 ? '+' : ''}${formatUsd(usdChange, { decimals: 0 })} vs the week before`}
+              {!isLoading && weekCols.length > 0 && `${signedUsd(usdSinceSunday)} since Sunday ${weekLabel(weekCols[weekCols.length - 1])} · last week ${signedUsd(usdChange)}`}
               {lastRun && ` · last saved ${lastRun}`}
             </div>
           </div>
@@ -156,15 +161,16 @@ export default function WeeklyBalances() {
                   <tr>
                     <th style={{ position: 'sticky', left: 0, background: 'var(--surface)', zIndex: 1 }}>Client</th>
                     {weekCols.map(w => <th key={w} style={{ textAlign: 'right' }} title={`week ending Sunday ${w}`}>{weekLabel(w)}</th>)}
+                    <th style={{ textAlign: 'right', borderLeft: '2px solid var(--border)' }} title="live balance right now, compared with last Sunday">Now</th>
                     <th style={{ textAlign: 'right' }}>Last week change</th>
                     <th>Trend</th>
                   </tr>
                 </thead>
                 <tbody>
                   {shown.length === 0 && (
-                    <tr><td colSpan={weekCols.length + 3} style={{ textAlign: 'center', color: 'var(--text3)', padding: 28 }}>No clients match.</td></tr>
+                    <tr><td colSpan={weekCols.length + 4} style={{ textAlign: 'center', color: 'var(--text3)', padding: 28 }}>No clients match.</td></tr>
                   )}
-                  {shown.map(({ c, trend, change }) => (
+                  {shown.map(({ c, trend, change, nowTrend, sinceSunday }) => (
                     <tr key={c.id} style={{ cursor: 'pointer' }}
                       onClick={() => navigate(c.type === 'fill_client' ? `/fill-clients/${c.id}` : `/clients/${c.id}`)}>
                       <td style={{ position: 'sticky', left: 0, background: 'var(--surface)', zIndex: 1 }}>
@@ -182,6 +188,15 @@ export default function WeeklyBalances() {
                           </td>
                         )
                       })}
+                      <td title={nowTrend ? `${TREND_STYLE[nowTrend].label} since Sunday` : 'live balance now'}
+                        style={{ textAlign: 'right', fontFamily: mono, fontSize: 12.5, whiteSpace: 'nowrap', fontWeight: 600, borderLeft: '2px solid var(--border)',
+                          background: nowTrend ? TREND_STYLE[nowTrend].bg : undefined, color: nowTrend ? TREND_STYLE[nowTrend].fg : 'var(--text)' }}>
+                        {nowTrend && <span style={{ fontSize: 9, marginRight: 4 }}>{TREND_STYLE[nowTrend].icon}</span>}
+                        {money(c.now, c.currency)}
+                        {sinceSunday != null && nowTrend !== 'same' && (
+                          <div style={{ fontSize: 10.5, fontWeight: 400 }}>{money(sinceSunday, c.currency, true)}</div>
+                        )}
+                      </td>
                       <td style={{ textAlign: 'right', fontFamily: mono, fontSize: 12.5, whiteSpace: 'nowrap', color: trend ? TREND_STYLE[trend].fg : 'var(--text3)' }}>
                         {change == null ? '—' : money(change, c.currency, true)}
                       </td>
@@ -199,7 +214,7 @@ export default function WeeklyBalances() {
         </div>
 
         <div style={{ marginTop: 10, fontSize: 12, color: 'var(--text3)', fontFamily: mono }}>
-          Each cell = what the client owed at the end of that week (Sunday). Colour compares it with the week before:
+          Each cell = what the client owed at the end of that week (Sunday); "Now" = live balance today, compared with last Sunday. Colour compares with the week before:
           <span style={{ color: 'var(--red)' }}> red ▲ debt grew</span> ·
           <span> grey = same</span> ·
           <span style={{ color: 'var(--accent)' }}> green ▼ went down</span>.

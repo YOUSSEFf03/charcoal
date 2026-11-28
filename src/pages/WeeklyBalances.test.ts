@@ -9,7 +9,7 @@ describe('weekly balance trend', () => {
     expect(trendOf(null, '40')).toBeNull()
   })
   it('latest week vs the one before', () => {
-    const base = { id: 'c', name: 'A', nameAr: null, type: 'shop', currency: 'USD', isActive: true }
+    const base = { id: 'c', name: 'A', nameAr: null, type: 'shop', currency: 'USD', isActive: true, now: '0' }
     expect(latestTrend({ ...base, before: '50', balances: ['80', '60'] })).toEqual({ trend: 'down', change: -20 })
     expect(latestTrend({ ...base, before: '50', balances: ['70'] })).toEqual({ trend: 'up', change: 20 })
     expect(latestTrend({ ...base, before: null, balances: ['70'] })).toEqual({ trend: null, change: null })

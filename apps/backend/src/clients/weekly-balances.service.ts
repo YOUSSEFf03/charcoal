@@ -55,6 +55,8 @@ export interface WeeklyBalanceClientRow {
   before: string | null;
   /** One entry per `weeks` item; null = client didn't exist yet that week. */
   balances: (string | null)[];
+  /** Live balance right now (same as the Balances page). */
+  now: string;
 }
 
 export interface WeeklyBalancesResponse {
@@ -62,6 +64,8 @@ export interface WeeklyBalancesResponse {
   weeks: string[];
   /** When the newest snapshot was written (ISO), or null if none yet. */
   lastRunAt: string | null;
+  /** When `now` was computed (ISO). */
+  nowAt: string;
   clients: WeeklyBalanceClientRow[];
 }
 
@@ -154,52 +158,41 @@ export class WeeklyBalancesService {
       select: { weekEnding: true },
     });
     const allWeeks = weekRows.map((w) => w.weekEnding.toISOString().slice(0, 10)).reverse();
-    const hasBefore = allWeeks.length > weeks;
-    const shownWeeks = hasBefore ? allWeeks.slice(1) : allWeeks;
-    if (allWeeks.length === 0) return { weeks: [], lastRunAt: null, clients: [] };
+    const shownWeeks = allWeeks.length > weeks ? allWeeks.slice(1) : allWeeks;
 
-    const [rows, last] = await Promise.all([
+    const [clientRows, rows, last] = await Promise.all([
+      this.prisma.client.findMany({
+        select: { id: true, name: true, nameAr: true, type: true, currency: true, isActive: true },
+      }),
       this.prisma.clientWeeklyBalance.findMany({
         where: { weekEnding: { in: weekRows.map((w) => w.weekEnding) } },
-        select: {
-          weekEnding: true,
-          balance: true,
-          currency: true,
-          client: { select: { id: true, name: true, nameAr: true, type: true, isActive: true } },
-        },
+        select: { clientId: true, weekEnding: true, balance: true },
       }),
       this.prisma.clientWeeklyBalance.findFirst({ orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
     ]);
 
     const byClient = new Map<string, WeeklyBalanceClientRow>();
+    for (const c of clientRows) {
+      byClient.set(c.id, { ...c, before: null, balances: shownWeeks.map(() => null), now: '0' });
+    }
     for (const r of rows) {
-      let row = byClient.get(r.client.id);
-      if (!row) {
-        row = {
-          id: r.client.id,
-          name: r.client.name,
-          nameAr: r.client.nameAr,
-          type: r.client.type,
-          currency: r.currency,
-          isActive: r.client.isActive,
-          before: null,
-          balances: shownWeeks.map(() => null),
-        };
-        byClient.set(r.client.id, row);
-      }
-      const week = r.weekEnding.toISOString().slice(0, 10);
-      const idx = shownWeeks.indexOf(week);
-      if (idx >= 0) {
-        row.balances[idx] = r.balance.toString();
-        row.currency = r.currency; // newest week wins if it ever changed
-      } else {
-        row.before = r.balance.toString();
-      }
+      const row = byClient.get(r.clientId);
+      if (!row) continue;
+      const idx = shownWeeks.indexOf(r.weekEnding.toISOString().slice(0, 10));
+      if (idx >= 0) row.balances[idx] = r.balance.toString();
+      else row.before = r.balance.toString();
+    }
+
+    // Live balance right now — same formula as the Balances page.
+    for (let i = 0; i < clientRows.length; i += CLIENT_CHUNK) {
+      const chunk = clientRows.slice(i, i + CLIENT_CHUNK);
+      const results = await Promise.all(chunk.map((c) => this.balances.computeBalance(c.id)));
+      chunk.forEach((c, j) => (byClient.get(c.id)!.now = results[j].toFixed(2)));
     }
 
     const clients = [...byClient.values()]
-      .filter((c) => c.balances.some((b) => b !== null))
+      .filter((c) => c.balances.some((b) => b !== null) || c.now !== '0.00')
       .sort((a, b) => a.name.localeCompare(b.name));
-    return { weeks: shownWeeks, lastRunAt: last?.createdAt.toISOString() ?? null, clients };
+    return { weeks: shownWeeks, lastRunAt: last?.createdAt.toISOString() ?? null, nowAt: new Date().toISOString(), clients };
   }
 }

@@ -12,12 +12,16 @@ export interface WeeklyBalanceClient {
   before: string | null
   /** One per week in `weeks`; null = client didn't exist yet that week. */
   balances: (string | null)[]
+  /** Live balance right now (same as the Balances page). */
+  now: string
 }
 
 export interface WeeklyBalancesResponse {
   /** Week-ending Sundays (YYYY-MM-DD), oldest first. */
   weeks: string[]
   lastRunAt: string | null
+  /** When `now` was computed (ISO). */
+  nowAt: string
   clients: WeeklyBalanceClient[]
 }
 
