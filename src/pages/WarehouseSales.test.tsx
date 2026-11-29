@@ -92,6 +92,11 @@ vi.mock('../hooks/useBagTypes', () => ({
   useBagTypes: () => ({ data: [BAG_TYPE] }),
 }))
 
+const mockApiGet = vi.fn()
+vi.mock('../lib/api', () => ({
+  api: { get: (...args: unknown[]) => mockApiGet(...args) },
+}))
+
 vi.mock('../hooks/useClients', () => ({
   useClients: () => ({ data: { data: [CLIENT] } }),
 }))
@@ -133,6 +138,7 @@ beforeEach(() => {
   mockCreateWalkInSaleMutateAsync.mockResolvedValue({ id: 'invoice-1' })
   mockCreateExitMutateAsync.mockResolvedValue({ id: 'exit-1' })
   mockWasteKgOnHand = '200.000'
+  mockApiGet.mockResolvedValue({ data: { data: [CLIENT] } })
 })
 
 describe('WarehouseSales — selling waste (waste pool)', () => {
@@ -172,6 +178,35 @@ describe('WarehouseSales — selling waste (waste pool)', () => {
     const body = mockCreateExitMutateAsync.mock.calls[0][0]
     expect(body).toMatchObject({ fromWastePool: true, kgQuantity: 30, exitType: 'walk_in', amount: 15, currency: 'USD' })
     expect(body.lotId).toBeUndefined()
+    expect(mockCreateWalkInSaleMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('a TYPED name that is a registered client is not sold as walk-in — the client gets selected instead', async () => {
+    const user = userEvent.setup()
+    render(<WarehouseSales />)
+    const buyerInput = screen.getByPlaceholderText('Search clients or type new name…')
+    await user.type(buyerInput, '  walid   trading ')
+    await fillWaste(user, '50', '0.13')
+    await user.click(screen.getByRole('button', { name: /Record this sale/i }))
+    await waitFor(() => expect(screen.getByText(/is a registered client — selected them/)).toBeInTheDocument())
+    expect(mockCreateExitMutateAsync).not.toHaveBeenCalled()
+    expect(mockCreateWalkInSaleMutateAsync).not.toHaveBeenCalled()
+    expect((buyerInput as HTMLInputElement).value).toBe('Walid Trading')
+    // Second click records it as an invoiced client sale.
+    await user.click(screen.getByRole('button', { name: /Record this sale/i }))
+    await waitFor(() => expect(mockCreateWalkInSaleMutateAsync).toHaveBeenCalledTimes(1))
+    expect(mockCreateWalkInSaleMutateAsync.mock.calls[0][0].clientId).toBe('client-1')
+    expect(mockCreateExitMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('a typed name that matches no client still records an anonymous walk-in', async () => {
+    const user = userEvent.setup()
+    render(<WarehouseSales />)
+    await user.type(screen.getByPlaceholderText('Search clients or type new name…'), 'Walid')
+    await fillWaste(user, '30', '0.50')
+    await user.click(screen.getByRole('button', { name: /Record this sale/i }))
+    await waitFor(() => expect(mockCreateExitMutateAsync).toHaveBeenCalledTimes(1))
+    expect(mockCreateExitMutateAsync.mock.calls[0][0].recipient).toBe('Walid')
     expect(mockCreateWalkInSaleMutateAsync).not.toHaveBeenCalled()
   })
 

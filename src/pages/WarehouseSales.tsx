@@ -3,6 +3,7 @@ import Topbar from '../components/layout/Topbar'
 import { useBagTypes } from '../hooks/useBagTypes'
 import { useAvailableStockLots, usePackedStockSummary, useGroupedStockExits, useCreateStockExit, useUpdateStockExit, useWalkInSummary, useWarehouseCashSummary, useOnAccountCount, useFifoDraw, useWasteSummary } from '../hooks/useWarehouse'
 import { useClients } from '../hooks/useClients'
+import { api } from '../lib/api'
 import { useCashReceivers } from '../hooks/useUsers'
 import { useCreateWalkInSale } from '../hooks/useWalkInSales'
 import { useRate } from '../context/RateContext'
@@ -398,6 +399,32 @@ export default function WarehouseSales() {
   }
 
   async function doSubmitSale() {
+    // A name that was TYPED but never picked from the list goes down the
+    // anonymous walk-in path (no invoice, not on any statement). If that typed
+    // name is a registered client, stop and select the client instead — this
+    // is how abou azzam's 50 kg waste sale (25 Nov 2026) ended up off his
+    // statement.
+    const typedName = buyerInput.trim().replace(/\s+/g, ' ')
+    if (!selectedBuyerId && typedName) {
+      let match: { id: string; name: string; type: string; currency: string } | undefined
+      try {
+        const res = await api.get('/clients', { params: { search: typedName, limit: 100 } })
+        const list: any[] = res.data?.data ?? []
+        match = list.find(c => String(c.name).trim().replace(/\s+/g, ' ').toLowerCase() === typedName.toLowerCase())
+      } catch {
+        showToast('Could not check the client list — try again')
+        return
+      }
+      if (match) {
+        pickBuyer({
+          id: match.id, name: match.name, type: match.type,
+          initials: mkInitials(match.name), meta: `${match.type} · ${match.currency}`,
+        })
+        showToast(`"${match.name}" is a registered client — selected them. Check the payment and click Record again.`)
+        return
+      }
+    }
+
     const buyerName = selectedBuyer ? selectedBuyer.name : (buyerInput.trim() || 'Walk-in')
     const isRegisteredClient = !!selectedBuyerId && selectedBuyerId !== 'walk-in'
 
