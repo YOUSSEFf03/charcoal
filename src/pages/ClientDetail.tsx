@@ -8,7 +8,7 @@ import { useClientLedger } from '../hooks/useReports'
 import { useOrders, useCreateOrder } from '../hooks/useOrders'
 import { useBagTypes } from '../hooks/useBagTypes'
 import { useGroupedStockExits, useClientWarehouseSummary } from '../hooks/useWarehouse'
-import { usePayments, useCreatePayment } from '../hooks/usePayments'
+import { usePayments, usePayment, useCreatePayment } from '../hooks/usePayments'
 import { useCashReceivers } from '../hooks/useUsers'
 import { useRate } from '../context/RateContext'
 import { roundDp, formatUsd } from '../lib/money'
@@ -139,6 +139,16 @@ export default function ClientDetail() {
 
   // In-page hub navigation.
   const [view, setView] = useState<View>('detail')
+
+  // Statement of Account: clicking a row opens what it refers to. An invoice
+  // raised from an order opens the order, a warehouse-sale invoice opens the
+  // invoice, and a payment (no page of its own) opens a details popup.
+  const [stmtPaymentId, setStmtPaymentId] = useState<string | null>(null)
+  const stmtPaymentQ = usePayment(stmtPaymentId ?? '')
+  function openStmtEntry(e: { kind: string; referenceId: string; orderId: string | null }) {
+    if (e.kind === 'invoice') navigate(e.orderId ? `/orders/${e.orderId}` : `/invoices/${e.referenceId}`)
+    else if (e.kind === 'payment') setStmtPaymentId(e.referenceId)
+  }
 
   // Invoice table pagination — server-side, 20/page. KPIs (totalInvoiced,
   // totalPaid, outstanding, openInvoices) do NOT depend on this — they're
@@ -443,6 +453,7 @@ export default function ClientDetail() {
         // kind, so nothing here is fabricated.
         ref:         e.orderDisplayId ?? e.displayId ?? e.reference.slice(0, 8).toUpperCase(),
         referenceId: e.reference,
+        orderId:     e.orderId ?? null,
         desc:        e.description,
         kind:        e.type as 'invoice' | 'payment',
         debit,
@@ -1706,14 +1717,15 @@ export default function ClientDetail() {
                       </tr>
                       {sortedStmtRows.map((e, i) => {
                         return (
-                          <tr key={i}>
+                          <tr
+                            key={i}
+                            onClick={() => openStmtEntry(e)}
+                            style={{ cursor: e.kind === 'invoice' || e.kind === 'payment' ? 'pointer' : undefined }}
+                            title={e.kind === 'invoice' ? (e.orderId ? 'Open order' : 'Open invoice') : e.kind === 'payment' ? 'Show payment' : undefined}
+                          >
                             <td className="mono">{fmtDateTime(e.rawDate)}</td>
                             <td className="mono ref-cell">
-                              {e.kind === 'invoice' ? (
-                                <a href={`/invoice/${e.referenceId}`} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none' }}>{e.ref}</a>
-                              ) : (
-                                <span style={{ color: e.kind === 'payment' ? 'var(--accent)' : undefined }}>{e.ref}</span>
-                              )}
+                              <span style={{ color: e.kind === 'invoice' || e.kind === 'payment' ? 'var(--accent)' : undefined }}>{e.ref}</span>
                             </td>
                             <td className="desc">{e.desc}</td>
                             <td className="num dr">{e.debit ? fmt(e.debit) : ''}</td>
@@ -2085,6 +2097,50 @@ export default function ClientDetail() {
               >
                 <i className="ti ti-check" style={{ fontSize: 14 }} /> {(createLocation.isPending || updateLocation.isPending) ? 'Saving…' : 'Save location'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* STATEMENT PAYMENT DETAILS — opened from a payment row on the Statement of Account */}
+      {stmtPaymentId && (
+        <div className="modal-overlay open" onClick={ev => ev.target === ev.currentTarget && setStmtPaymentId(null)}>
+          <div className="modal" style={{ maxWidth: 480 }}>
+            <div className="modal-head">
+              <div className="modal-title"><i className="ti ti-cash" style={{ marginRight: 8 }} />Payment {stmtPaymentQ.data?.displayId ?? ''}</div>
+              <button className="close-btn" aria-label="Close" onClick={() => setStmtPaymentId(null)}>✕</button>
+            </div>
+            <div className="modal-body">
+              {stmtPaymentQ.isLoading && <div className="empty">Loading…</div>}
+              {stmtPaymentQ.isError && <div className="empty">Failed to load this payment.</div>}
+              {stmtPaymentQ.data && (() => {
+                const p = stmtPaymentQ.data
+                const row = (label: string, value: React.ReactNode) => (
+                  <div className="panel-row"><span className="panel-section-label">{label}</span><span>{value}</span></div>
+                )
+                return (
+                  <>
+                    {row('Date', fmtDate(p.date))}
+                    {row('Amount', <b>{fmt(parseFloat(p.amount))}</b>)}
+                    {row('Method', p.method)}
+                    {row('Received by', p.receiver?.name ?? p.receiverName ?? '—')}
+                    {p.notes ? row('Notes', p.notes) : null}
+                    <div className="panel-section-label" style={{ marginTop: 14, marginBottom: 6 }}>Paid invoices</div>
+                    {(p.allocations ?? []).length === 0
+                      ? <div style={{ color: 'var(--text3)', fontSize: 13 }}>Not applied to any invoice (counts against the opening balance / credit)</div>
+                      : (p.allocations ?? []).map(a => (
+                        <div key={a.id} className="panel-row">
+                          <a
+                            href={`/invoices/${a.invoiceId}`}
+                            onClick={ev => { ev.preventDefault(); setStmtPaymentId(null); navigate(`/invoices/${a.invoiceId}`) }}
+                            style={{ color: 'var(--accent)', textDecoration: 'none', fontFamily: "'IBM Plex Mono',monospace", fontSize: 12.5 }}
+                          >{a.invoice?.displayId ?? a.invoiceId.slice(0, 8)}</a>
+                          <span>{fmt(parseFloat(a.amount))}</span>
+                        </div>
+                      ))}
+                  </>
+                )
+              })()}
             </div>
           </div>
         </div>

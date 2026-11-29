@@ -90,6 +90,7 @@ vi.mock('../hooks/useInvoices', () => ({
 // 45-entry fixture) — the Statement Order-reference tests override with
 // .mockReturnValue(...).
 const mockUseClientLedger = vi.fn()
+const mockUsePayment = vi.fn()
 vi.mock('../hooks/useReports', () => ({
   useClientLedger: (...args: unknown[]) => mockUseClientLedger(...args),
 }))
@@ -123,6 +124,7 @@ vi.mock('../hooks/useWarehouse', () => ({
 const mockCreatePaymentMutate = vi.fn()
 vi.mock('../hooks/usePayments', () => ({
   usePayments: () => ({ data: { data: [], total: 0 }, isLoading: false, isError: false }),
+  usePayment: (id: string) => mockUsePayment(id),
   // ClientDetail.tsx's savePayment() calls .mutate(body, { onSuccess, onError }),
   // not .mutateAsync — invoke onSuccess synchronously so tests don't need to
   // await a promise that was never returned.
@@ -156,6 +158,8 @@ function renderAt(id: string) {
       <Routes>
         <Route path="/clients" element={<div>Clients list page</div>} />
         <Route path="/clients/:id" element={<ClientDetail />} />
+        <Route path="/orders/:id" element={<div>Order page</div>} />
+        <Route path="/invoices/:id" element={<div>Invoice page</div>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -168,6 +172,7 @@ beforeEach(() => {
   mockUseGroupedStockExits.mockReturnValue({ data: { data: [], total: 0 }, isLoading: false, isError: false })
   mockUseClientLedger.mockReturnValue({ data: { entries: mockEntries, currency: 'USD', openingBalance: '0.00', balance: '4500.00' }, isLoading: false, isError: false })
   mockUseClientLocations.mockReturnValue({ data: [], isLoading: false })
+  mockUsePayment.mockReturnValue({ data: undefined, isLoading: false, isError: false })
 })
 
 // jsdom has no Web Share API by default — tests that stub navigator.share/
@@ -547,7 +552,7 @@ describe('ClientDetail — Statement of Account shows the correct Order referenc
     expect(screen.getByText('SO-0051')).toBeInTheDocument()
   })
 
-  it('CASE 3 — the Statement link still opens the invoice (navigation unchanged) while the visible label is the Order reference', async () => {
+  it('CASE 3 — clicking an order-sourced invoice row opens the ORDER page; the label is the Order reference', async () => {
     mockUseClientLedger.mockReturnValue({
       data: {
         entries: [{
@@ -563,8 +568,54 @@ describe('ClientDetail — Statement of Account shows the correct Order referenc
     const user = userEvent.setup()
     await openStatement(user)
 
-    const link = screen.getByText('SO-0168').closest('a')
-    expect(link).toHaveAttribute('href', '/invoice/inv-order-1')
+    await user.click(screen.getByText('SO-0168'))
+    expect(await screen.findByText('Order page')).toBeInTheDocument()
+  })
+
+  it('clicking a warehouse-sale invoice row (no order) opens the invoice page', async () => {
+    mockUseClientLedger.mockReturnValue({
+      data: {
+        entries: [{
+          date: '2026-08-20T00:00:00.000Z', type: 'invoice', reference: 'inv-ws',
+          displayId: 'SI-0900', orderId: null, orderDisplayId: null,
+          description: 'Warehouse Sale', debit: '80.00', credit: '0.00',
+          runningBalance: '80.00', status: 'paid',
+        }],
+        currency: 'USD', openingBalance: '0.00', balance: '80.00',
+      },
+      isLoading: false, isError: false,
+    })
+    const user = userEvent.setup()
+    await openStatement(user)
+    await user.click(screen.getByText('SI-0900'))
+    expect(await screen.findByText('Invoice page')).toBeInTheDocument()
+  })
+
+  it('clicking a payment row shows the payment details with the invoices it paid', async () => {
+    mockUseClientLedger.mockReturnValue({
+      data: {
+        entries: [{
+          date: '2026-08-20T00:00:00.000Z', type: 'payment', reference: 'pmt-1',
+          displayId: 'RV-0001', description: 'Cash Payment', debit: '0.00', credit: '50.00',
+          runningBalance: '-50.00',
+        }],
+        currency: 'USD', openingBalance: '0.00', balance: '-50.00',
+      },
+      isLoading: false, isError: false,
+    })
+    mockUsePayment.mockImplementation((id: string) => id === 'pmt-1'
+      ? { data: {
+          id: 'pmt-1', displayId: 'RV-0001', amount: '50.00', method: 'cash', date: '2026-08-20',
+          receiver: { id: 'u1', name: 'Maroun' }, notes: null,
+          allocations: [{ id: 'a1', amount: '50.00', invoiceId: 'inv-9', invoice: { id: 'inv-9', displayId: 'SI-0009' } }],
+        }, isLoading: false, isError: false }
+      : { data: undefined, isLoading: false, isError: false })
+    const user = userEvent.setup()
+    await openStatement(user)
+    await user.click(screen.getByText('RV-0001'))
+    expect(await screen.findByText('Maroun')).toBeInTheDocument()
+    await user.click(screen.getByText('SI-0009'))
+    expect(await screen.findByText('Invoice page')).toBeInTheDocument()
   })
 
   it('CASE 5 — a non-order (warehouse-sale) invoice entry keeps showing its OWN invoice reference — never fabricates an order reference', async () => {
