@@ -936,6 +936,8 @@ export interface ClientLedgerEntry {
    */
   orderId?: string | null;
   orderDisplayId?: string | null;
+  /** Present on 'invoice' entries only — the product sold (statement row colour, see statementColors.ts). */
+  product?: string | null;
 }
 
 export interface ClientLedger {

@@ -246,3 +246,31 @@ describe('buildStatementPdf — content', () => {
     expect(text).toContain('GLOBAL CONSTRUCTION GROUP SAL')
   })
 })
+
+describe('buildStatementPdf — row colours', () => {
+  const PAY = { tint: '#D5F0DF', bar: '#1D6B4A' }
+  const coloured = () => baseConfig({
+    rows: baseConfig().rows.map((r) => ({ ...r, color: r.credit ? PAY : null })),
+    legend: [{ label: 'Payment', kind: 'payment', ...PAY }],
+  })
+  const raw = async (cfg: StatementPdfConfig) => Buffer.from((await buildStatementPdf(cfg)).output('arraybuffer')).toString('latin1')
+  // jsPDF writes rgb fills as 0–1 fractions.
+  const TINT = /0[.]84\d* 0\.94\d* 0\.87\d* rg/g
+  const BAR = /0\.11\d* 0\.4[12]\d* 0\.29\d* rg/g
+
+  it('fills a coloured row and draws its strip; figures are unchanged', async () => {
+    const plain = await raw(baseConfig())
+    const col = await raw(coloured())
+    expect((plain.match(TINT) ?? []).length).toBe(0)
+    expect((col.match(TINT) ?? []).length).toBeGreaterThanOrEqual(6)
+    expect((col.match(BAR) ?? []).length).toBeGreaterThan((plain.match(BAR) ?? []).length)
+    const numbers = async (c: StatementPdfConfig) => (await extractPdfText(buildStatementPdf(c))).match(/-?\$[\d,.]+/g)
+    expect(await numbers(coloured())).toEqual(await numbers(baseConfig()))
+  })
+
+  it('builds in Arabic and across many pages', async () => {
+    const rows = Array.from({ length: 120 }, (_, i) => ({ ...baseConfig().rows[0], ref: `SI-${i}`, color: PAY }))
+    expect((await buildStatementPdf({ ...coloured(), rows })).getNumberOfPages()).toBeGreaterThan(2)
+    expect((await buildStatementPdf({ ...coloured(), lang: 'ar' })).getNumberOfPages()).toBe(1)
+  })
+})

@@ -2021,6 +2021,28 @@ describe('ReportsService', () => {
       expect(result.entries[0].displayId).toBe('SI-0900'); // unchanged — invoice reference stands alone
     });
 
+    it('invoice entries name their product: KG line, order product for bags, waste, else null', async () => {
+      mockPrisma.client.findUnique.mockResolvedValue({ id: 'c-p', currency: 'USD' });
+      const d = new Date('2026-08-20');
+      const inv = (id: string, lines: any[], charcoalType: string | null) => ({
+        id, displayId: id, issuedAt: d, createdAt: d, total: dec('10.00'), source: charcoalType ? 'ORDER' : 'WAREHOUSE_SALE',
+        lines, status: 'issued', orderId: charcoalType ? 'o' : null, order: charcoalType ? { displayId: 'SO-1', charcoalType } : null,
+      });
+      mockPrisma.invoice.findMany.mockResolvedValue([
+        inv('a', [{ saleUnit: 'KG', kgQuantity: '5', description: 'picking ayin Grade B' }], 'picking ayin'),
+        inv('b', [{ qty: 4, bagTypeName: 'aiyin mix bag 10kg' }], 'BBQ Hardwood'),
+        inv('c', [{ saleUnit: 'KG', kgQuantity: '50', description: 'Waste charcoal' }], null),
+        inv('d', [], null),
+      ]);
+      mockPrisma.payment.findMany.mockResolvedValue([{ id: 'p', displayId: 'RV-1', date: d, amount: dec('5.00'), method: 'cash' }]);
+
+      const result = await service.getClientLedger('c-p', {});
+
+      expect(result.entries.slice(0, 4).map((e: any) => e.product)).toEqual(['picking ayin Grade B', 'BBQ Hardwood', 'Waste charcoal', null]);
+      expect(result.entries[4]).not.toHaveProperty('product');
+      expect(result.balance).toBe('35.00');
+    });
+
     it('CASE 6 — payment entries never carry an orderId/orderDisplayId field (order resolution is invoice-only)', async () => {
       mockPrisma.client.findUnique.mockResolvedValue({ id: 'c-6', currency: 'USD' });
       mockPrisma.invoice.findMany.mockResolvedValue([]);
@@ -2089,7 +2111,7 @@ describe('ReportsService', () => {
 
       const result = await service.getClientLedger('c-9', {});
 
-      const expectedKeys = ['date', 'type', 'reference', 'displayId', 'description', 'debit', 'credit', 'runningBalance', 'status', 'orderId', 'orderDisplayId'];
+      const expectedKeys = ['date', 'type', 'reference', 'displayId', 'description', 'debit', 'credit', 'runningBalance', 'status', 'orderId', 'orderDisplayId', 'product'];
       expect(Object.keys(result.entries[0]).sort()).toEqual([...expectedKeys].sort());
       expect(Object.keys(result.entries[1]).sort()).toEqual([...expectedKeys].sort());
     });
@@ -2135,7 +2157,7 @@ describe('ReportsService', () => {
 
       const args = mockPrisma.invoice.findMany.mock.calls[0][0];
       expect(args.select.orderId).toBe(true);
-      expect(args.select.order).toEqual({ select: { displayId: true, location: { select: { name: true } } } });
+      expect(args.select.order).toEqual({ select: { displayId: true, charcoalType: true, location: { select: { name: true } } } });
     });
 
     it('P5: description is "Warehouse Sale" when source is WAREHOUSE_SALE', async () => {

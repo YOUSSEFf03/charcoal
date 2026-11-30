@@ -23,6 +23,7 @@ import { fmtDocDate, fmtDocMoney, pickName, unitLabel } from './i18n/docFormat'
 import { parseStatementDescription, trimQuantity } from './statementDescription'
 import { useRtlTextEngine, wrapRtl } from './pdfRtl'
 import { cleanPhoneForDisplay } from './phoneDisplay'
+import type { LegendEntry, RowColor } from './statementColors'
 
 // Arabic PDF font family (Amiri, SIL OFL — see src/assets/fonts/OFL.txt).
 // jsPDF's built-in Helvetica has no Arabic glyphs, so a TTF must be embedded.
@@ -54,6 +55,8 @@ export interface StatementPdfRow {
   credit: number
   /** Running balance as of this row (authoritative — from the backend ledger). */
   balance: number
+  /** Row colour (see statementColors.ts). Absent/null = plain row. */
+  color?: RowColor | null
 }
 
 export interface StatementPdfClient {
@@ -95,6 +98,12 @@ export interface StatementPdfConfig {
    * line — only on an exact match (see statementDescription.ts).
    */
   locationNames?: string[]
+  /** Colour legend printed above the table. Absent/empty = none. */
+  legend?: LegendEntry[]
+}
+
+function hexRgb(hex: string): [number, number, number] {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
 }
 
 function fmtAmount(n: number): string {
@@ -505,6 +514,33 @@ const TABLE_FONT_SIZE = 9.8
 /** Amiri sits visibly smaller than Helvetica at the same point size. */
 const TABLE_FONT_SIZE_AR = 10.6
 
+/** Colour legend: swatch + name, wrapping from the document's start edge. Returns the y below it. */
+function drawLegend(L: Layout, y: number, legend: LegendEntry[]): number {
+  const { doc } = L
+  const swatch = 4
+  const rowH = 6.5
+  doc.setFont(L.font, 'normal')
+  doc.setFontSize(8.5)
+  doc.setTextColor(...INK_SOFT)
+  let offset = 0
+  for (const entry of legend) {
+    const label = entry.kind === 'payment' ? t(L.lang, 'statement.desc.pay.other') : entry.label
+    const w = swatch + 1.8 + doc.getTextWidth(label) + 5
+    if (offset > 0 && offset + w > L.contentWidth) {
+      offset = 0
+      y += rowH
+    }
+    const x = startX(L, offset)
+    doc.setFillColor(...hexRgb(entry.tint))
+    doc.setDrawColor(...hexRgb(entry.bar))
+    doc.setLineWidth(0.4)
+    doc.rect(L.rtl ? x - swatch : x, y, swatch, swatch, 'FD')
+    textStart(L, label, startX(L, offset + swatch + 1.8), y + 3.1)
+    offset += w
+  }
+  return y + rowH + 1.5
+}
+
 /** Registers the embedded Arabic TTF (regular + bold) with this document. Lazy: the ~1MB font module is only fetched for Arabic. */
 async function registerArabicFont(doc: JsPDFDoc): Promise<void> {
   const { AMIRI_REGULAR_BASE64, AMIRI_BOLD_BASE64 } = await import('../assets/fonts/amiriBase64')
@@ -547,6 +583,7 @@ export async function buildStatementPdf(config: StatementPdfConfig): Promise<JsP
   let y = drawHeader(L, { base64: FARAH_LOGO_PNG_BASE64, aspectRatio: FARAH_LOGO_ASPECT_RATIO })
   y = drawTitleAndPeriod(L, y, config)
   y = drawClientInfoPanel(L, y, config)
+  if (config.legend?.length) y = drawLegend(L, y, config.legend)
 
   // ── Transactions ──
   // Opening balance is its own visually distinct row (merged across
@@ -586,9 +623,15 @@ export async function buildStatementPdf(config: StatementPdfConfig): Promise<JsP
       case 'balance': return { content: fmtAmountFor(lang, r.balance, currency), styles: { textColor: balanceColor(r.balance) as unknown as [number, number, number] } }
     }
   }
+  const withRowFill = (cell: CellInput, r: StatementPdfRow): CellInput => {
+    if (!r.color) return cell
+    const fillColor = hexRgb(r.color.tint)
+    if (typeof cell === 'object' && cell !== null && 'content' in cell) return { ...cell, styles: { ...cell.styles, fillColor } }
+    return { content: cell as string, styles: { fillColor } }
+  }
   const body: RowInput[] = [
     openingRow,
-    ...config.rows.map((r): CellInput[] => order.map((key) => cellFor(key, r))),
+    ...config.rows.map((r): CellInput[] => order.map((key) => withRowFill(cellFor(key, r), r))),
   ]
 
   const textAlign = rtl ? 'right' : 'left'
@@ -624,6 +667,15 @@ export async function buildStatementPdf(config: StatementPdfConfig): Promise<JsP
     headStyles: { fillColor: RULE_DARK as unknown as [number, number, number], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: tableFontSize },
     alternateRowStyles: { fillColor: [252, 251, 249] },
     columnStyles: Object.fromEntries(order.map((key, i) => [i, columnStyleFor(key)])),
+    // Darker strip at the row's start edge (body row 0 is the opening balance).
+    didDrawCell: ({ section, row, column, cell }) => {
+      if (section !== 'body' || order[column.index] !== 'ref' || row.index === 0) return
+      const color = config.rows[row.index - 1]?.color
+      if (!color) return
+      const barW = 1.3
+      doc.setFillColor(...hexRgb(color.bar))
+      doc.rect(rtl ? cell.x + cell.width - barW : cell.x, cell.y, barW, cell.height, 'F')
+    },
   })
 
   // ── Account summary — placed after the final transaction page; pushed to

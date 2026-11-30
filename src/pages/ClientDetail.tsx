@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useRef, useEffect, useMemo, type CSSProperties } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Topbar from '../components/layout/Topbar'
 import { useClient, useUpdateClient, useSetPhones, useClientLocations, useCreateClientLocation, useUpdateClientLocation } from '../hooks/useClients'
@@ -15,6 +15,7 @@ import { roundDp, formatUsd } from '../lib/money'
 import { formatDate, formatDateTime, toDateOnlyString } from '../lib/date'
 import { exportExcel, type ExcelColumn } from '../lib/excelExport'
 import type { StatementPdfConfig } from '../lib/statementPdf'
+import { OPENING_COLOR, statementLegend, statementRowColor } from '../lib/statementColors'
 import { StatementActionDialog } from '../components/share/StatementActionDialog'
 import { InvoiceActionDialog } from '../components/share/InvoiceActionDialog'
 import { DeliveryReceiptActionDialogById } from '../components/share/DeliveryReceiptActionDialog'
@@ -455,6 +456,7 @@ export default function ClientDetail() {
         referenceId: e.reference,
         orderId:     e.orderId ?? null,
         desc:        e.description,
+        product:     e.product ?? null,
         kind:        e.type as 'invoice' | 'payment',
         debit,
         credit,
@@ -765,10 +767,10 @@ export default function ClientDetail() {
   function exportStatement() {
     if (stmtFiltered.length === 0) { showToast('Nothing to export'); return }
     const stmtOpeningRawDate = stmtFiltered[0].rawDate ?? (LEDGER[0]?.rawDate ?? new Date().toISOString())
-    type StmtRow = { rawDate: string; ref: string; desc: string; debit: number | null; credit: number | null; balance: number }
+    type StmtRow = { rawDate: string; ref: string; desc: string; debit: number | null; credit: number | null; balance: number; fill: string | null }
     const rows: StmtRow[] = [
-      { rawDate: stmtOpeningRawDate, ref: '', desc: 'Opening balance', debit: null, credit: null, balance: stmtOpening },
-      ...stmtFiltered.map(e => ({ rawDate: e.rawDate, ref: e.ref, desc: e.desc, debit: e.debit || null, credit: e.credit || null, balance: e.balance })),
+      { rawDate: stmtOpeningRawDate, ref: '', desc: 'Opening balance', debit: null, credit: null, balance: stmtOpening, fill: OPENING_COLOR.tint },
+      ...stmtFiltered.map(e => ({ rawDate: e.rawDate, ref: e.ref, desc: e.desc, debit: e.debit || null, credit: e.credit || null, balance: e.balance, fill: statementRowColor(e)?.tint ?? null })),
     ]
     const columns: ExcelColumn<StmtRow>[] = [
       { key: 'date', header: 'Date', headerAr: docT('ar', 'common.date'), type: 'date', value: r => new Date(r.rawDate) },
@@ -787,7 +789,7 @@ export default function ClientDetail() {
       onExport: async (selectedColumns, lang) => {
         await exportExcel({
           filename: `${cid}-statement`, sheetName: 'Statement', title: `Client Statement — ${client.name}`,
-          columns: selectedColumns, lang, rows, emphasizeRowIndexes: [0],
+          columns: selectedColumns, lang, rows, emphasizeRowIndexes: [0], rowFill: r => r.fill,
         })
         showToast(`Exported ${stmtFiltered.length} rows`)
       },
@@ -822,7 +824,8 @@ export default function ClientDetail() {
       // statement that plainly does cover real dates).
       from: stmtDateFrom ? new Date(stmtDateFrom).toISOString() : (pdfRows[0]?.rawDate ?? null),
       to: stmtDateTo ? new Date(stmtDateTo).toISOString() : (pdfRows[pdfRows.length - 1]?.rawDate ?? null),
-      rows: pdfRows.map(e => ({ ref: e.ref, rawDate: e.rawDate, desc: e.desc, debit: e.debit, credit: e.credit, balance: e.balance })),
+      rows: pdfRows.map(e => ({ ref: e.ref, rawDate: e.rawDate, desc: e.desc, debit: e.debit, credit: e.credit, balance: e.balance, color: statementRowColor(e) })),
+      legend: statementLegend(pdfRows),
       openingBalance: stmtOpening,
       periodDebitTotal: pdfRows.reduce((s, e) => s + e.debit, 0),
       periodCreditTotal: pdfRows.reduce((s, e) => s + e.credit, 0),
@@ -1116,6 +1119,7 @@ export default function ClientDetail() {
     if (stmtSort.key === 'credit') return dir * (a.credit - b.credit)
     return dir * (a.balance - b.balance)
   }) : stmtFiltered
+  const stmtLegend = statementLegend(stmtFiltered)
   const stmtFilterActive = stmtType !== 'all' || stmtQ
   function resetStmt() { setStmtType('all'); setStmtQ('') }
 
@@ -1692,6 +1696,16 @@ export default function ClientDetail() {
               <div className="stmt-cell"><div className="l">Closing balance</div><div className={`v ${stmtClosing > 0 ? 'amber' : stmtClosing < 0 ? 'red' : 'green'}`}>{fmt(stmtClosing)}</div><div className="s">{stmtClosing > 0 ? 'owed by client' : stmtClosing < 0 ? 'in credit' : 'settled'}</div></div>
             </div>
 
+            {stmtLegend.length > 0 && (
+              <div className="stmt-legend" aria-label="Color legend">
+                {stmtLegend.map(l => (
+                  <span key={l.label} className="stmt-legend-item">
+                    <span className="sw" style={{ background: l.tint, borderColor: l.bar }} />{l.label}
+                  </span>
+                ))}
+              </div>
+            )}
+
             <div className="card">
               <table className="data-table stmt-table">
                 <thead><tr>
@@ -1716,11 +1730,16 @@ export default function ClientDetail() {
                         <td className="num">{fmt(stmtOpening)}</td>
                       </tr>
                       {sortedStmtRows.map((e, i) => {
+                        const color = statementRowColor(e)
                         return (
                           <tr
                             key={i}
+                            className={color ? 'colored' : undefined}
                             onClick={() => openStmtEntry(e)}
-                            style={{ cursor: e.kind === 'invoice' || e.kind === 'payment' ? 'pointer' : undefined }}
+                            style={{
+                              cursor: e.kind === 'invoice' || e.kind === 'payment' ? 'pointer' : undefined,
+                              ...(color ? { '--row-tint': color.tint, '--row-bar': color.bar } : {}),
+                            } as CSSProperties}
                             title={e.kind === 'invoice' ? (e.orderId ? 'Open order' : 'Open invoice') : e.kind === 'payment' ? 'Show payment' : undefined}
                           >
                             <td className="mono">{fmtDateTime(e.rawDate)}</td>

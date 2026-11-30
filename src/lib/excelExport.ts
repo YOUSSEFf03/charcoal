@@ -80,6 +80,8 @@ export interface ExcelExportConfig<Row> {
    * style as the totals row — e.g. a statement's "Opening balance" row.
    */
   emphasizeRowIndexes?: number[]
+  /** Optional background per row, "#RRGGBB" (wins over the emphasis shade). null/undefined = none. */
+  rowFill?: (row: Row) => string | null | undefined
   /**
    * Document language. Default 'en' (output identical to before). 'ar' sets the
    * sheet right-to-left, uses `headerAr ?? header` for headers and an Arabic
@@ -252,6 +254,13 @@ export async function buildWorkbook<Row>(config: ExcelExportConfig<Row>) {
       excelRow.eachCell({ includeEmpty: true }, (cell) => {
         cell.font = { ...(cell.font ?? {}), bold: true }
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: EMPHASIS_FILL } }
+      })
+    }
+
+    const rowFill = config.rowFill?.(row)
+    if (rowFill) {
+      excelRow.eachCell({ includeEmpty: true }, (cell) => {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${rowFill.slice(1)}` } }
       })
     }
   })

@@ -1322,6 +1322,13 @@ export class ReportsService {
     return locationName ? `${base} - ${locationName}` : base;
   }
 
+  /** Product of an invoice's first line. A BAG line names only its bag, so the order's product wins there. */
+  private invoiceProduct(lines: any[], orderProduct: string | null): string | null {
+    const first = lines?.[0];
+    if (first?.saleUnit === 'KG' && first.description) return first.description;
+    return orderProduct ?? first?.description ?? first?.bagTypeName ?? null;
+  }
+
   private buildPaymentDescription(method: string): string {
     const map: Record<string, string> = {
       cash:          'Cash Payment',
@@ -1484,7 +1491,9 @@ export class ReportsService {
           // so a Warehouse Sale can never end up with a location in its
           // description, structurally, without any Warehouse-Sale-specific
           // guard code.
-          order: { select: { displayId: true, location: { select: { name: true } } } },
+          // charcoalType: a BAG line only names its bag, so the product (row
+          // colour on the Statement) comes from the order.
+          order: { select: { displayId: true, charcoalType: true, location: { select: { name: true } } } },
         },
         orderBy: { issuedAt: 'asc' },
       }),
@@ -1512,7 +1521,8 @@ export class ReportsService {
       // math here; the running-balance fold below is unchanged.
       | { kind: 'invoice'; date: Date; id: string; displayId: string | null;
           total: Decimal; source: string | null; lines: any[]; status: string;
-          orderId: string | null; orderDisplayId: string | null; locationName: string | null }
+          orderId: string | null; orderDisplayId: string | null; locationName: string | null;
+          product: string | null }
       | { kind: 'fillPickup'; date: Date; id: string; amount: Decimal; reason: string | null }
       | { kind: 'goLive'; date: Date; id: string; amount: Decimal; notes: string | null }
       | { kind: 'payment'; date: Date; id: string; displayId: string | null;
@@ -1543,6 +1553,7 @@ export class ReportsService {
         orderId:        inv.orderId,
         orderDisplayId: inv.order?.displayId ?? null,
         locationName:   inv.order?.location?.name ?? null,
+        product:        this.invoiceProduct((inv.lines ?? []) as any[], inv.order?.charcoalType ?? null),
       })),
       ...fillPickups.map((exit) => ({
         kind:   'fillPickup' as const,
@@ -1604,6 +1615,8 @@ export class ReportsService {
           // shown reference). null for a WAREHOUSE_SALE invoice (no order).
           orderId:        item.orderId,
           orderDisplayId: item.orderDisplayId,
+          // Display only: which product this sale is (Statement row colour).
+          product:        item.product,
         };
       } else if (item.kind === 'goLive') {
         // Signed: a positive carry-forward is a debit, a negative one (client

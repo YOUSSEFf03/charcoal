@@ -215,6 +215,24 @@ describe('buildWorkbook — emphasized rows (e.g. statement opening balance)', (
   })
 })
 
+describe('buildWorkbook — rowFill', () => {
+  it('fills only the rows given a color, over the emphasis shade, and leaves values alone', async () => {
+    const { worksheet, headerRowNumber } = await roundTrip<Row>({
+      filename: 'test', sheetName: 'Sheet1', columns: basicColumns, emphasizeRowIndexes: [0],
+      rowFill: (r) => (r.name === 'Opening balance' ? '#F7F6F3' : r.name === 'Payment' ? '#D5F0DF' : null),
+      rows: [
+        { name: 'Opening balance', amount: 100, date: new Date('2026-08-01') },
+        { name: 'Payment', amount: 20, date: new Date('2026-08-02') },
+        { name: 'Unknown', amount: 5, date: new Date('2026-08-03') },
+      ],
+    })
+    const argb = (n: number) => (worksheet.getRow(headerRowNumber + n).getCell(1).fill as ExcelJS.FillPattern | undefined)?.fgColor?.argb
+    expect([argb(1), argb(2), argb(3)]).toEqual(['FFF7F6F3', 'FFD5F0DF', undefined])
+    expect(worksheet.getRow(headerRowNumber + 1).getCell(1).font?.bold).toBe(true)
+    expect(worksheet.getRow(headerRowNumber + 2).getCell(2).value).toBe(20)
+  })
+})
+
 describe('buildWorkbook — data integrity', () => {
   it('preserves Arabic text exactly, byte for byte, through the write/read round trip', async () => {
     const arabic = 'مطعم الشرق الأوسط'

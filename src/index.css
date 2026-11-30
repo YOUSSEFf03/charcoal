@@ -2440,6 +2440,17 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
 .stmt-table tr.opening td { background: var(--surface2); font-weight: 500; }
 .stmt-table tfoot td { background: var(--surface2); font-weight: 700; border-top: 2px solid var(--border2); font-family: 'IBM Plex Mono', monospace; padding: 8px 18px; }
 .stmt-table .dr { color: var(--accent2); }
+/* Statement rows coloured by product / payment (src/lib/statementColors.ts). Text stays dark. */
+.stmt-table tbody tr.colored { background: var(--row-tint); }
+.stmt-table tbody tr.colored:hover { background: var(--row-tint); filter: brightness(0.97); }
+.stmt-table tbody tr.colored td { border-bottom-color: #fff; }
+.stmt-table tbody tr.colored td:first-child { box-shadow: inset 5px 0 0 var(--row-bar); }
+.stmt-table tbody tr.colored td.mono, .stmt-table tbody tr.colored td.dr { color: var(--text); }
+.stmt-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; font-size: 12px; color: var(--text2); }
+.stmt-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.stmt-legend-item .sw { width: 13px; height: 13px; border: 1.5px solid; border-radius: 3px; }
+/* English "Print" prints this page: keep the row colours on paper. */
+.stmt-table tbody tr.colored, .stmt-table tbody tr.colored td, .stmt-legend-item .sw { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .stmt-table .cr { color: var(--accent); }
 .bal-pos { color: var(--text); }
 .bal-neg { color: var(--blue); }
