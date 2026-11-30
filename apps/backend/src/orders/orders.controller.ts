@@ -15,6 +15,7 @@ import { OrderStatus } from '@prisma/client';
 import { ParseLimitPipe, ParsePagePipe } from '../common/pipes/pagination.pipes';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { ChangeOrderDateDto } from './dto/change-order-date.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { Roles } from '../auth/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -105,6 +106,21 @@ export class OrdersController {
     @CurrentUser() user: ClerkUser,
   ) {
     return this.ordersService.markDelivered(id, user.userId);
+  }
+
+  @ApiOperation({ summary: 'Correct the date of a delivered order (moves its invoice and stock exits to the same day)' })
+  @ApiResponse({ status: 200, description: 'OK' })
+  @ApiResponse({ status: 400, description: 'Invalid or future date' })
+  @ApiResponse({ status: 404, description: 'Not found' })
+  @ApiResponse({ status: 409, description: 'Order is not delivered yet' })
+  @Patch(':id/date')
+  @Roles('owner')
+  changeDate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ChangeOrderDateDto,
+    @CurrentUser() user: ClerkUser,
+  ) {
+    return this.ordersService.changeDate(id, dto.date, user.userId);
   }
 
   @ApiOperation({ summary: 'Generate (or return existing) invoice for a delivered order' })

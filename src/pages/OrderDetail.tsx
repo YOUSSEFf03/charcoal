@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import Topbar from '../components/layout/Topbar'
-import { useOrder, useDeleteOrder, useMarkOrderDelivered, useGenerateOrderInvoice } from '../hooks/useOrders'
+import { useOrder, useDeleteOrder, useMarkOrderDelivered, useGenerateOrderInvoice, useChangeOrderDate } from '../hooks/useOrders'
 import { useBagTypes } from '../hooks/useBagTypes'
 import type { OrderStatus, ShipmentStatus } from '../types/api'
 import { formatUsd } from '../lib/money'
+import { formatDate, toDateOnlyString } from '../lib/date'
 import { DeliveryReceiptActionDialog } from '../components/share/DeliveryReceiptActionDialog'
 import { InvoiceActionDialog } from '../components/share/InvoiceActionDialog'
 
@@ -35,6 +36,7 @@ export default function OrderDetail() {
   const deleteOrder = useDeleteOrder()
   const markDelivered = useMarkOrderDelivered()
   const generateInvoice = useGenerateOrderInvoice()
+  const changeDate = useChangeOrderDate()
   const bagTypesQ = useBagTypes()
   const bagTypeById = new Map((bagTypesQ.data ?? []).map(b => [b.id, b]))
   const bagTypeNameById = new Map((bagTypesQ.data ?? []).map(b => [b.id, b.name]))
@@ -44,6 +46,9 @@ export default function OrderDetail() {
   // Print / PDF / Share buttons open a dialog (language + action + contact); nothing is remembered between opens.
   const [receiptDialogOpen, setReceiptDialogOpen] = useState(false)
   const [invoiceDialogOpen, setInvoiceDialogOpen] = useState(false)
+  // null = dialog closed; otherwise the date being picked (YYYY-MM-DD)
+  const [newDate, setNewDate] = useState<string | null>(null)
+  const [dateError, setDateError] = useState('')
   function showToast(msg: string) {
     setToast(msg)
     setTimeout(() => setToast(''), 2800)
@@ -73,6 +78,21 @@ export default function OrderDetail() {
         </div>
       </>
     )
+  }
+
+  const currentDate = toDateOnlyString(new Date(order.createdAt))
+  const today = toDateOnlyString(new Date())
+  function openDateDialog() {
+    setDateError('')
+    setNewDate(currentDate)
+  }
+  function saveDate() {
+    if (!order || !newDate || changeDate.isPending) return
+    if (newDate > today) { setDateError('The date cannot be in the future'); return }
+    changeDate.mutate({ id: order.id, date: newDate }, {
+      onSuccess: () => { setNewDate(null); showToast('Order date changed') },
+      onError: (err: any) => setDateError(err?.error ?? 'Failed to change the date'),
+    })
   }
 
   const statusMeta = orderStatusMeta(order.status)
@@ -163,7 +183,11 @@ export default function OrderDetail() {
             <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: -0.5 }} title={order.id}>{orderDisplay} · {order.client.name}</h1>
             <div className="page-header-meta">
               <span className="meta-row"><i className="ti ti-users" /> <Link to={`/clients/${order.clientId}`} style={{ color: 'inherit' }}>{order.client.name}</Link></span>
-              <span className="meta-row"><i className="ti ti-calendar" /> created {new Date(order.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+              <span className="meta-row"><i className="ti ti-calendar" /> created {new Date(order.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                {['delivered', 'invoiced', 'paid'].includes(order.status) && (
+                  <button className="card-action" style={{ marginLeft: 6 }} onClick={openDateDialog}>Change date</button>
+                )}
+              </span>
               <span className="meta-row"><i className="ti ti-currency-dollar" /> {order.currency}</span>
               <span className="meta-row"><i className="ti ti-package" /> {order.charcoalType} · {order.grade}{order.supplierName ? ` · ${order.supplierName}` : ''}</span>
               {order.driver && <span className="meta-row"><i className="ti ti-user" /> {order.driver.name}</span>}
@@ -400,6 +424,39 @@ export default function OrderDetail() {
           invoiceId={invoice.id}
           displayId={invoice.displayId}
         />
+      )}
+
+      {newDate !== null && (
+        <div className="modal-overlay open" onClick={e => e.target === e.currentTarget && !changeDate.isPending && setNewDate(null)}>
+          <div className="modal" style={{ width: 380 }} role="dialog" aria-modal="true" aria-label="Change order date">
+            <div className="modal-head">
+              <div className="modal-title">Change date — {orderDisplay}</div>
+              <button className="close-btn" aria-label="Close" disabled={changeDate.isPending} onClick={() => setNewDate(null)}>✕</button>
+            </div>
+            <div className="modal-body">
+              <label className="form-label" htmlFor="order-new-date">Order date</label>
+              <input
+                id="order-new-date"
+                className="form-input"
+                type="date"
+                max={today}
+                value={newDate}
+                onChange={e => { setNewDate(e.target.value); setDateError('') }}
+              />
+              <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>
+                Was {formatDate(order.createdAt)}. The invoice and stock exit move to the same day, so the
+                statement, weekly balances and reports follow. The amount and stock quantities stay the same.
+              </div>
+              {dateError && <div role="alert" style={{ color: 'var(--red)', fontSize: 12, marginTop: 8 }}>{dateError}</div>}
+            </div>
+            <div className="modal-footer">
+              <button className="btn" disabled={changeDate.isPending} onClick={() => setNewDate(null)}>Cancel</button>
+              <button className="btn primary" disabled={changeDate.isPending || !newDate} onClick={saveDate}>
+                {changeDate.isPending ? 'Saving…' : 'Save date'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* TOAST */}

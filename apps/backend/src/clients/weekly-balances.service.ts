@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { buildDateFilter } from '../reports/reports.service';
 import { ClientBalanceService } from './client-balance.service';
@@ -107,6 +108,37 @@ export class WeeklyBalancesService {
       this.prisma.clientWeeklyBalance.deleteMany({ where: { weekEnding: asOf.lte } }),
       this.prisma.clientWeeklyBalance.createMany({ data: rows }),
     ]);
+    return rows.length;
+  }
+
+  /**
+   * Recompute ONE client's already-stored weeks after one of its records moved
+   * between two dates. Only weeks whose balance that move can change are
+   * touched: a Sunday W is affected when the record counts by W on exactly one
+   * of the two dates, i.e. earlier <= W < later. Never creates new weeks.
+   * @returns number of weeks rewritten
+   */
+  async refreshClientWeeks(
+    tx: Prisma.TransactionClient,
+    clientId: string,
+    dayA: string,
+    dayB: string,
+  ): Promise<number> {
+    if (dayA === dayB) return 0;
+    const [earlier, later] = dayA < dayB ? [dayA, dayB] : [dayB, dayA];
+    const rows = await tx.clientWeeklyBalance.findMany({
+      where: {
+        clientId,
+        weekEnding: { gte: new Date(`${earlier}T00:00:00Z`), lt: new Date(`${later}T00:00:00Z`) },
+      },
+      select: { id: true, weekEnding: true },
+    });
+    for (const row of rows) {
+      const week = row.weekEnding.toISOString().slice(0, 10);
+      const asOf = { ...(buildDateFilter(undefined, week) as { lte: Date; businessLt: Date }), byEntryTime: true };
+      const balance = await this.balances.computeBalance(clientId, tx, asOf);
+      await tx.clientWeeklyBalance.update({ where: { id: row.id }, data: { balance: balance.toFixed(2) } });
+    }
     return rows.length;
   }
 

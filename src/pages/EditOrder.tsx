@@ -402,7 +402,7 @@ export default function EditOrder() {
                     className="input"
                     value={formatDate(order.createdAt)}
                     readOnly
-                    title="Order date is set at creation and cannot be changed"
+                    title="After delivery, use Change date on the order page"
                   />
                 </div>
               </div>

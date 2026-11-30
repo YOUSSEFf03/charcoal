@@ -9,6 +9,6 @@ import { WeeklyBalancesScheduler } from './weekly-balances.scheduler';
 @Module({
   controllers: [ClientsController, WeeklyBalancesController],
   providers: [ClientsService, ClientBalanceService, WeeklyBalancesService, WeeklyBalancesScheduler],
-  exports: [ClientsService, ClientBalanceService],
+  exports: [ClientsService, ClientBalanceService, WeeklyBalancesService],
 })
 export class ClientsModule {}

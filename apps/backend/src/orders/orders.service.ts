@@ -2,22 +2,31 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { OrderStatus, Prisma } from '@prisma/client';
 import Decimal from 'decimal.js';
 import { PrismaService } from '../prisma/prisma.service';
 import { InvoicesService } from '../invoices/invoices.service';
+import { WeeklyBalancesService, addDays, businessToday } from '../clients/weekly-balances.service';
+import { buildDateFilter } from '../reports/reports.service';
 import { ShipmentsService } from '../shipments/shipments.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 
+/** How far back a delivered order's date may be corrected (typo guard). */
+const MAX_BACKDATE_DAYS = 366;
+
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly invoices: InvoicesService,
     private readonly shipments: ShipmentsService,
+    private readonly weeklyBalances: WeeklyBalancesService,
   ) {}
 
   /**
@@ -616,6 +625,82 @@ export class OrdersService {
   }
 
   /**
+   * Correct the date of an already-delivered order.
+   *
+   * The order date is read from different columns around the app (order lists
+   * use createdAt; statement, invoice, P&L, daily report and balances use
+   * invoice.issuedAt; stock and COGS reports use stockExit.date), so all of
+   * them move to the same Beirut calendar day in one transaction. The
+   * invoice's and exits' own createdAt are left alone: they keep the true
+   * entry time. Amounts, prices, exchange rate, paid amounts, allocations and
+   * stock quantities are never touched.
+   *
+   * Also refreshed: client.lastOrderDate, and the client's stored weekly
+   * balances that fall between the old and the new invoice date.
+   *
+   * @param id - Order UUID
+   * @param date - new calendar day, YYYY-MM-DD (Beirut)
+   * @param userId - Clerk user ID, for the log line only
+   */
+  async changeDate(id: string, date: string, userId: string) {
+    const invalid = (message: string) =>
+      new BadRequestException({ message, error: message, code: 'VALIDATION_ERROR' });
+
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+      throw invalid('Invalid date');
+    }
+    const now = new Date();
+    const today = businessToday(now);
+    if (date > today) throw invalid('Order date cannot be in the future');
+    if (date < addDays(today, -MAX_BACKDATE_DAYS)) throw invalid('Order date is more than one year ago');
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM "client_orders" WHERE id = ${id} FOR UPDATE`);
+      const order = await tx.clientOrder.findUnique({
+        where: { id },
+        include: { invoices: { where: { status: { not: 'cancelled' } }, select: { id: true, issuedAt: true } } },
+      });
+      if (!order) {
+        throw new NotFoundException({ error: 'Order not found', code: 'NOT_FOUND' });
+      }
+      if (!['delivered', 'invoiced', 'paid'].includes(order.status)) {
+        throw new ConflictException({ error: "Only a delivered order's date can be changed", code: 'CONFLICT' });
+      }
+
+      const updated = await tx.clientOrder.update({
+        where: { id },
+        data: { createdAt: moveToDay(order.createdAt, date, now) },
+      });
+      await tx.stockExit.updateMany({ where: { orderId: id, exitType: 'order' }, data: { date: parsed } });
+
+      for (const invoice of order.invoices) {
+        // Draft invoice: not issued yet, so it has no date to move.
+        if (!invoice.issuedAt) continue;
+        await tx.invoice.update({
+          where: { id: invoice.id },
+          data: { issuedAt: moveToDay(invoice.issuedAt, date, now) },
+        });
+        await this.weeklyBalances.refreshClientWeeks(tx, order.clientId, businessToday(invoice.issuedAt), date);
+      }
+
+      const latest = await tx.clientOrder.aggregate({
+        where: { clientId: order.clientId },
+        _max: { createdAt: true },
+      });
+      await tx.client.update({
+        where: { id: order.clientId },
+        data: { lastOrderDate: latest._max.createdAt },
+      });
+
+      this.logger.log(
+        `Order ${order.displayId ?? id} date changed ${businessToday(order.createdAt)} -> ${date} by ${userId}`,
+      );
+      return updated;
+    }, { timeout: 15_000, maxWait: 5_000 });
+  }
+
+  /**
    * Generate (or return existing) invoice for a delivered order.
    * Delegates to createFromOrder() which is idempotent.
    *
@@ -669,4 +754,18 @@ export class OrdersService {
       throw e;
     }
   }
+}
+
+/**
+ * The same time of day as `original`, on Beirut calendar day `day`; never
+ * later than `now`. Keeping the time keeps same-day ordering stable.
+ */
+function moveToDay(original: Date, day: string, now: Date): Date {
+  const originalDay = businessToday(original);
+  if (originalDay === day) return original;
+  const midnight = (d: string) => buildDateFilter(d, d)!.businessGte!.getTime();
+  let moved = new Date(midnight(day) + (original.getTime() - midnight(originalDay)));
+  // A DST change can push a time near midnight onto the neighbouring day.
+  if (businessToday(moved) !== day) moved = new Date(midnight(day) + 12 * 60 * 60 * 1000);
+  return moved > now ? now : moved;
 }

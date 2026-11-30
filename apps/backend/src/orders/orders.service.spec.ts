@@ -6,6 +6,7 @@ import { OrdersService } from './orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { InvoicesService } from '../invoices/invoices.service';
 import { ShipmentsService } from '../shipments/shipments.service';
+import { WeeklyBalancesService } from '../clients/weekly-balances.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 
@@ -169,6 +170,8 @@ describe('OrdersService', () => {
     $transaction: fn(),
   };
 
+  const mockWeekly = { refreshClientWeeks: fn() };
+
   const mockInvoices = {
     createFromOrder: jest.fn() as any,
   };
@@ -207,6 +210,7 @@ describe('OrdersService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: InvoicesService, useValue: mockInvoices },
         { provide: ShipmentsService, useValue: realShipmentsService },
+        { provide: WeeklyBalancesService, useValue: mockWeekly },
       ],
     }).compile();
 
@@ -1820,4 +1824,75 @@ describe('OrdersService', () => {
   });
 
   }); // end describe('remove()')
+
+  describe('changeDate()', () => {
+    function makeTx(status: string | null, issuedAt: Date | null = new Date('2026-11-29T15:18:08.329Z')) {
+      const tx: any = {
+        $queryRaw: fn().mockResolvedValue([]),
+        clientOrder: {
+          findUnique: fn().mockResolvedValue(status && {
+            id: 'o1', displayId: 'SO-1', clientId: 'c1', status,
+            createdAt: new Date('2026-11-29T15:18:06.088Z'), invoices: [{ id: 'i1', issuedAt }],
+          }),
+          update: fn().mockImplementation(async (a: any) => ({ id: 'o1', ...a.data })),
+          aggregate: fn().mockResolvedValue({ _max: { createdAt: new Date('2026-11-28T10:00:00Z') } }),
+        },
+        stockExit: { updateMany: fn().mockResolvedValue({ count: 1 }) },
+        invoice: { update: fn().mockResolvedValue({}) },
+        client: { update: fn().mockResolvedValue({}) },
+      };
+      mockPrisma.$transaction.mockImplementation((cb: any) => cb(tx));
+      return tx;
+    }
+    beforeEach(() => { jest.useFakeTimers().setSystemTime(new Date('2026-11-30T12:00:00Z')); });
+    afterEach(() => { jest.useRealTimers(); });
+
+    it('moves order, invoice and stock exits to the day, keeping the time, and touches nothing else', async () => {
+      const tx = makeTx('delivered');
+      await service.changeDate('o1', '2026-11-26', 'u');
+      expect(tx.clientOrder.update.mock.calls[0][0].data).toEqual({ createdAt: new Date('2026-11-26T15:18:06.088Z') });
+      expect(tx.invoice.update.mock.calls[0][0].data).toEqual({ issuedAt: new Date('2026-11-26T15:18:08.329Z') });
+      expect(tx.stockExit.updateMany).toHaveBeenCalledWith({
+        where: { orderId: 'o1', exitType: 'order' }, data: { date: new Date('2026-11-26T00:00:00Z') },
+      });
+      expect(mockWeekly.refreshClientWeeks).toHaveBeenCalledWith(tx, 'c1', '2026-11-29', '2026-11-26');
+      expect(tx.client.update.mock.calls[0][0].data).toEqual({ lastOrderDate: new Date('2026-11-28T10:00:00Z') });
+    });
+
+    it('keeps the Beirut wall-clock time across a DST change', async () => {
+      const tx = makeTx('delivered', new Date('2026-11-29T15:00:00Z')); // 17:00 winter (+2)
+      await service.changeDate('o1', '2026-10-01', 'u'); // summer (+3)
+      expect(tx.invoice.update.mock.calls[0][0].data).toEqual({ issuedAt: new Date('2026-10-01T14:00:00Z') });
+    });
+
+    it('never produces a time in the future', async () => {
+      const tx = makeTx('delivered');
+      await service.changeDate('o1', '2026-11-30', 'u');
+      expect(tx.invoice.update.mock.calls[0][0].data.issuedAt).toEqual(new Date('2026-11-30T12:00:00Z'));
+    });
+
+    it('leaves a draft invoice undated', async () => {
+      const tx = makeTx('delivered', null);
+      await service.changeDate('o1', '2026-11-26', 'u');
+      expect(tx.invoice.update).not.toHaveBeenCalled();
+      expect(mockWeekly.refreshClientWeeks).not.toHaveBeenCalled();
+    });
+
+    it.each(['draft', 'confirmed', 'partially_delivered'])('rejects a %s order', async (status) => {
+      const tx = makeTx(status);
+      await expect(service.changeDate('o1', '2026-11-26', 'u')).rejects.toThrow(ConflictException);
+      expect(tx.clientOrder.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects an unknown order', async () => {
+      makeTx(null);
+      await expect(service.changeDate('o1', '2026-11-26', 'u')).rejects.toThrow(NotFoundException);
+    });
+
+    it.each(['2026-12-01', '2026-02-31', '2006-11-26', ''])('rejects date "%s"', async (date) => {
+      makeTx('delivered');
+      await expect(service.changeDate('o1', date, 'u')).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    });
+  });
 }); // end describe('OrdersService')

@@ -148,6 +148,24 @@ export function useMarkOrderDelivered() {
 }
 
 /**
+ * Correct the date of a delivered order (its invoice and stock exits move too).
+ * @returns mutation accepting { id, date: 'YYYY-MM-DD' }
+ * PATCH /orders/:id/date — no relations included, scalar columns only
+ */
+export function useChangeOrderDate() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, date }: { id: string; date: string }) => {
+      const res = await api.patch<ClientOrderBase>(`/orders/${id}/date`, { date })
+      return res.data
+    },
+    // The date shows up in orders, invoices, statements, balances, stock and
+    // every report, so refresh everything rather than list each key.
+    onSuccess: () => { qc.invalidateQueries() },
+  })
+}
+
+/**
  * Generate (or return existing) invoice for a delivered order.
  * Idempotent: safe to call multiple times — returns the existing invoice if one
  * already exists for the order.

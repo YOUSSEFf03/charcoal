@@ -42,6 +42,7 @@ const mockUpdateOrderMutate = vi.fn()
 const mockDeleteOrderMutate = vi.fn()
 const mockMarkDeliveredMutate = vi.fn()
 const mockGenerateInvoiceMutate = vi.fn()
+const mockChangeDateMutate = vi.fn()
 let markDeliveredIsPending = false
 
 vi.mock('../hooks/useOrders', () => ({
@@ -50,6 +51,7 @@ vi.mock('../hooks/useOrders', () => ({
   useDeleteOrder: () => ({ mutate: mockDeleteOrderMutate, isPending: false }),
   useMarkOrderDelivered: () => ({ mutate: mockMarkDeliveredMutate, isPending: markDeliveredIsPending }),
   useGenerateOrderInvoice: () => ({ mutate: mockGenerateInvoiceMutate, isPending: false }),
+  useChangeOrderDate: () => ({ mutate: mockChangeDateMutate, isPending: false }),
 }))
 
 vi.mock('../hooks/useBagTypes', () => ({
@@ -102,6 +104,27 @@ beforeEach(() => {
   markDeliveredIsPending = false
   mockUseOrder.mockReturnValue({ data: makeOrder(), isLoading: false, isError: false, refetch: vi.fn() })
   vi.stubGlobal('confirm', vi.fn(() => true))
+})
+
+describe('OrderDetail — change date', () => {
+  it('is not offered before delivery', () => {
+    renderOrderDetail()
+    expect(screen.queryByRole('button', { name: 'Change date' })).not.toBeInTheDocument()
+  })
+
+  it('saves the new date for a delivered order and shows a server error in the dialog', async () => {
+    mockUseOrder.mockReturnValue({ data: makeOrder({ status: 'delivered', createdAt: '2026-08-20T10:00:00.000Z' }), isLoading: false, isError: false, refetch: vi.fn() })
+    mockChangeDateMutate.mockImplementation((_v, opts) => opts.onError({ error: 'Nope' }))
+    const user = userEvent.setup()
+    renderOrderDetail()
+    await user.click(screen.getByRole('button', { name: 'Change date' }))
+    const input = screen.getByLabelText('Order date')
+    await user.clear(input)
+    await user.type(input, '2026-08-18')
+    await user.click(screen.getByRole('button', { name: 'Save date' }))
+    expect(mockChangeDateMutate.mock.calls[0][0]).toEqual({ id: 'order-1', date: '2026-08-18' })
+    expect(screen.getByRole('alert')).toHaveTextContent('Nope')
+  })
 })
 
 describe('OrderDetail — back navigation', () => {
