@@ -2445,7 +2445,7 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
 .stmt-table tbody tr.colored:hover { background: var(--row-tint); filter: brightness(0.97); }
 .stmt-table tbody tr.colored td { border-bottom-color: #fff; }
 .stmt-table tbody tr.colored td:first-child { box-shadow: inset 5px 0 0 var(--row-bar); }
-.stmt-table tbody tr.colored td.mono, .stmt-table tbody tr.colored td.dr { color: var(--text); }
+.stmt-table tbody tr.colored td, .stmt-table tbody tr.colored td.mono span { color: var(--text) !important; }
 .stmt-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; font-size: 12px; color: var(--text2); }
 .stmt-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .stmt-legend-item .sw { width: 13px; height: 13px; border: 1.5px solid; border-radius: 3px; }

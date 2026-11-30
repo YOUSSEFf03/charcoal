@@ -15,6 +15,7 @@ import { roundDp, formatUsd } from '../lib/money'
 import { formatDate, formatDateTime, toDateOnlyString } from '../lib/date'
 import { exportExcel, type ExcelColumn } from '../lib/excelExport'
 import type { StatementPdfConfig } from '../lib/statementPdf'
+import { parseStatementDescription } from '../lib/statementDescription'
 import { OPENING_COLOR, statementLegend, statementRowColor } from '../lib/statementColors'
 import { StatementActionDialog } from '../components/share/StatementActionDialog'
 import { InvoiceActionDialog } from '../components/share/InvoiceActionDialog'
@@ -427,6 +428,12 @@ export default function ClientDetail() {
     }
   })
 
+  // Product name written on a sale line (branch name split off), for its colour.
+  function lineTitle(desc: string): string | null {
+    const parsed = parseStatementDescription(desc, clientLocations.map(l => l.name))
+    return parsed?.kind === 'sale' ? parsed.items[0]?.product ?? null : null
+  }
+
   // Statement ledger sourced from backend — invoices + payments only, cancelled/draft excluded.
   // Shared entry mapper — used for both the unbounded overview ledger
   // (LEDGER) and the Statement tab's period-scoped ledger (STMT_LEDGER), so
@@ -456,6 +463,7 @@ export default function ClientDetail() {
         referenceId: e.reference,
         orderId:     e.orderId ?? null,
         desc:        e.description,
+        title:       lineTitle(e.description),
         product:     e.product ?? null,
         kind:        e.type as 'invoice' | 'payment',
         debit,

@@ -620,7 +620,7 @@ export async function buildStatementPdf(config: StatementPdfConfig): Promise<JsP
       }
       case 'debit': return r.debit ? fmtAmountFor(lang, r.debit, currency) : ''
       case 'credit': return r.credit ? fmtAmountFor(lang, r.credit, currency) : ''
-      case 'balance': return { content: fmtAmountFor(lang, r.balance, currency), styles: { textColor: balanceColor(r.balance) as unknown as [number, number, number] } }
+      case 'balance': return { content: fmtAmountFor(lang, r.balance, currency), styles: { textColor: (r.color ? INK : balanceColor(r.balance)) as unknown as [number, number, number] } }
     }
   }
   const withRowFill = (cell: CellInput, r: StatementPdfRow): CellInput => {

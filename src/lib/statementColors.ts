@@ -27,51 +27,55 @@ interface Family {
 
 const c = (tint: string, bar: string): RowColor => ({ tint, bar })
 
+// The word found in the line's name picks the family. Shades inside a family
+// are near each other; families are far apart (statementColors.test.ts measures
+// this). Rows print in dark ink only — no red/green text on them.
+//
 // Order matters: "picking ayin" is Picking, not Ayin, and "waste" wins over
 // everything so waste of a product is not mistaken for the product.
 const FAMILIES: Family[] = [
-  { match: ['waste'], products: {}, extra: [c('#E6E6E6', '#808080')] },
+  { match: ['waste'], products: {}, extra: [c('#FF70B8', '#B0126B')] },
   {
     match: ['picking'],
     products: {
-      'picking colombia': c('#FFF0E4', '#EDA36B'),
-      'picking ayin': c('#FFE5D4', '#DB7A1F'),
-      'picking ayin 2': c('#FFD9BC', '#B85F0E'),
+      'picking colombia': c('#FFB380', '#E08A4A'),
+      'picking ayin': c('#FF9D59', '#C2600F'),
+      'picking ayin 2': c('#FA8537', '#8F3A0B'),
     },
-    extra: [c('#FFE9DB', '#C98A52'), c('#FCDDC8', '#9C5A22'), c('#FFE6D9', '#E0712F')],
+    extra: [c('#FFA86B', '#A8501A'), c('#FD9148', '#7A2E0A')],
   },
   {
     match: ['ayin', 'aiyin'],
     products: {
-      'ayin white bag': c('#FFF9E0', '#EBCB4A'),
-      'ayin blue bag': c('#FFF1B8', '#DDB100'),
-      'ayin blue bag 2': c('#FFE78A', '#B89300'),
+      'ayin white bag': c('#FFF59A', '#D9C22E'),
+      'ayin blue bag': c('#FFE95E', '#B89600'),
+      'ayin blue bag 2': c('#FFDA2B', '#7A6400'),
     },
-    extra: [c('#FFF5CC', '#C9A227'), c('#FBEDA3', '#8F7400'), c('#FFEE9E', '#F2C300')],
+    extra: [c('#FFEF7C', '#A08A14'), c('#FFE144', '#665400')],
   },
   {
     match: ['bbq'],
-    products: { 'bbq hardwood': c('#E1EEFC', '#3B82D6') },
-    extra: [c('#E6F1FD', '#82B4E8'), c('#D2E6FB', '#2F6FBF'), c('#E0EEF9', '#5B9BD5')],
+    products: { 'bbq hardwood': c('#A8DAFF', '#2E86D1') },
+    extra: [c('#B8E2FF', '#5BA3DB'), c('#98D2FC', '#1F6FB2')],
   },
   {
     match: ['acacia', 'acasia'],
-    products: { acacia: c('#CCE2F9', '#1D5FAE') },
-    extra: [c('#CFE2F8', '#164A88'), c('#D2E5F9', '#2A73C8')],
+    products: { acacia: c('#5EA9F2', '#12488A') },
+    extra: [c('#6FB2F4', '#0F3B70'), c('#519DE8', '#0B2E5C')],
   },
   {
     match: ['shisha', 'chicha'],
     products: {
-      'chicha charcoal hexg': c('#EDE6F9', '#8158C4'),
-      'chicha charcoal hexg b': c('#E6DCF7', '#6238A6'),
+      'chicha charcoal hexg': c('#CFA9FF', '#8158C4'),
+      'chicha charcoal hexg b': c('#BA90F5', '#4E2A8C'),
     },
-    extra: [c('#F0E9FA', '#A98BD9'), c('#E8DEF8', '#4E2A8C'), c('#EAE1FA', '#9466D6')],
+    extra: [c('#C59DFA', '#6238A6'), c('#B387F0', '#9466D6')],
   },
-  { match: ['charcoal mix'], products: {}, extra: [c('#EDE6DF', '#8C7562')] },
-  { match: ['de2'], products: {}, extra: [c('#E8DFD5', '#6B5544')] },
+  { match: ['charcoal mix'], products: {}, extra: [c('#BF9B7A', '#6B4A2B')] },
+  { match: ['de2'], products: {}, extra: [c('#AEB4BA', '#50575E')] },
 ]
 
-export const PAYMENT_COLOR: RowColor = c('#D5F0DF', '#1D6B4A')
+export const PAYMENT_COLOR: RowColor = c('#9BE3AE', '#1D6B4A')
 export const OPENING_COLOR: RowColor = c('#F7F6F3', '#BDB8AB')
 
 /** "ayin blue bag 2 Grade A" → "ayin blue bag 2". */
@@ -97,13 +101,21 @@ export function productColor(product: string | null | undefined): RowColor | nul
 
 export interface ColorableRow {
   kind: string
+  /** Product name written on the line itself — read first. */
+  title?: string | null
+  /** The order's product — used when the line's name says nothing (e.g. "1.8kg type B"). */
   product?: string | null
+}
+
+/** The name that decides the row's colour. */
+function colorName(row: ColorableRow): string | null {
+  return productColor(row.title) ? row.title! : row.product ?? null
 }
 
 export function statementRowColor(row: ColorableRow): RowColor | null {
   if (row.kind === 'payment') return PAYMENT_COLOR
   if (row.kind === 'opening_balance') return OPENING_COLOR
-  if (row.kind === 'invoice') return productColor(row.product)
+  if (row.kind === 'invoice') return productColor(colorName(row))
   return null
 }
 
@@ -113,9 +125,10 @@ export function statementLegend(rows: ColorableRow[]): LegendEntry[] {
   let hasPayment = false
   for (const row of rows) {
     if (row.kind === 'payment') hasPayment = true
-    if (row.kind !== 'invoice' || !row.product) continue
-    const color = productColor(row.product)
-    const label = productLabel(row.product)
+    const name = row.kind === 'invoice' ? colorName(row) : null
+    if (!name) continue
+    const color = productColor(name)
+    const label = productLabel(name)
     if (color && !products.has(label.toLowerCase())) products.set(label.toLowerCase(), { label, kind: 'product', ...color })
   }
   const legend = [...products.values()]
