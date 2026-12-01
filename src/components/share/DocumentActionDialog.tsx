@@ -22,6 +22,8 @@ export interface DocumentActionContact {
 export interface DocumentActionHandlers {
   /** Open/print the document in the chosen language. The dialog closes when it resolves. */
   print?: (lang: ReceiptLang) => void | Promise<void>
+  /** Open the paper-saving version for printing. The button is only shown when provided. */
+  printCompact?: (lang: ReceiptLang) => void | Promise<void>
   /** Generate and download the PDF. The dialog closes when it resolves. */
   download?: (lang: ReceiptLang) => Promise<void>
   /** Build the PDF File. The Share action is only offered when this is provided. */
@@ -68,7 +70,7 @@ const LANG_LABEL_KEY: Record<ReceiptLang, DocLabelKey> = {
 const MIN_PHONE_DIGITS = 8
 
 type Step = 'choose' | 'share'
-type Busy = null | 'print' | 'download' | 'prepare'
+type Busy = null | 'print' | 'printCompact' | 'download' | 'prepare'
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -125,8 +127,8 @@ function DialogBody({
   // Invalidate any in-flight PDF build on unmount.
   useEffect(() => () => { buildToken.current++ }, [])
 
-  const run = async (kind: 'print' | 'download') => {
-    const fn = kind === 'print' ? actions.print : actions.download
+  const run = async (kind: 'print' | 'printCompact' | 'download') => {
+    const fn = actions[kind]
     if (!fn) return
     setBusy(kind)
     setError(null)
@@ -294,6 +296,11 @@ function DialogBody({
                   </button>
                 )}
               </div>
+              {actions.printCompact && (
+                <button type="button" className="btn mt-2 w-full justify-center" disabled={working} onClick={() => void run('printCompact')}>
+                  {busy === 'printCompact' ? L('share.working') : L('share.printCompact')}
+                </button>
+              )}
             </div>
           </>
         )}

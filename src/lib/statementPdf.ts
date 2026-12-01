@@ -102,7 +102,7 @@ export interface StatementPdfConfig {
   legend?: LegendEntry[]
 }
 
-function hexRgb(hex: string): [number, number, number] {
+export function hexRgb(hex: string): [number, number, number] {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
 }
 
@@ -137,7 +137,7 @@ function fmtCustomerAmount(n: number, currency: string): string {
 }
 
 /** Per-language amount: English keeps the historical "$1,234.50"; Arabic puts the symbol after the number ("1,234.50 $"). Western digits in both. */
-function fmtAmountFor(lang: DocLang, n: number, currency: string): string {
+export function fmtAmountFor(lang: DocLang, n: number, currency: string): string {
   if (lang === 'en') return fmtCustomerAmount(n, currency)
   const sign = n < -0.005 ? '-' : ''
   return `${sign}${fmtDocMoney(lang, Math.abs(n), currency)}`
@@ -153,7 +153,7 @@ function fmtPeriodDate(lang: DocLang, iso: string | null): string {
 export { cleanPhoneForDisplay }
 
 /** Period line: Arabic reads "من {from} إلى {to}" (and handles open-ended periods); English keeps its historical wording. */
-function periodLine(lang: DocLang, from: string | null, to: string | null): string {
+export function periodLine(lang: DocLang, from: string | null, to: string | null): string {
   if (lang === 'en') return t(lang, 'statement.periodLine', { from: fmtPeriodDate(lang, from), to: fmtPeriodDate(lang, to) })
   const f = from ? fmtPeriodDate(lang, from) : null
   const tt = to ? fmtPeriodDate(lang, to) : null
@@ -191,12 +191,12 @@ export function describeRowLines(lang: DocLang, desc: string, locationNames: str
   return lines
 }
 
-function displayName(config: StatementPdfConfig): string {
+export function displayName(config: StatementPdfConfig): string {
   return pickName(config.lang ?? 'en', config.client.name, config.client.nameAr)
 }
 
 /** [r,g,b] color for a balance amount — semantic only (matches the app's existing owed/settled coloring), never a new accounting rule. */
-function balanceColor(n: number): readonly [number, number, number] {
+export function balanceColor(n: number): readonly [number, number, number] {
   if (n > 0.005) return OWED
   if (n < -0.005) return SETTLED
   return INK
@@ -409,7 +409,7 @@ function summaryLayout(L: Layout, config: StatementPdfConfig) {
   return { withOpening, withStatus, firstRowY, rowGap, barY, barH, boxH }
 }
 
-function statusKey(balance: number) {
+export function statusKey(balance: number) {
   if (balance > 0.005) return 'statement.status.owed' as const
   if (balance < -0.005) return 'statement.status.credit' as const
   return 'statement.status.settled' as const
@@ -484,7 +484,7 @@ function drawFooters(L: Layout, clientName: string) {
     textEnd(L, t(lang, 'statement.pageFooter', { page: p, total: pageCount }), endX(L, 0), fy + 5.5)
   }
 }
-type ColKey = 'ref' | 'date' | 'desc' | 'debit' | 'credit' | 'balance'
+export type ColKey = 'ref' | 'date' | 'desc' | 'debit' | 'credit' | 'balance'
 
 /**
  * Transaction-table column order. English reads left-to-right
@@ -496,7 +496,7 @@ export function statementColumnOrder(lang: DocLang = 'en'): ColKey[] {
   return lang === 'ar' ? ltr.reverse() : ltr
 }
 
-const COLUMN_HEAD_KEYS = {
+export const COLUMN_HEAD_KEYS = {
   ref: 'statement.col.transNo',
   date: 'statement.col.date',
   desc: 'statement.col.description',
@@ -550,17 +550,14 @@ async function registerArabicFont(doc: JsPDFDoc): Promise<void> {
   doc.addFont('Amiri-Bold.ttf', ARABIC_FONT, 'bold')
 }
 
-/**
- * Builds the PDF document in memory — no browser-download side effects, so
- * it's directly testable. Returns the live jsPDF instance.
- */
-export async function buildStatementPdf(config: StatementPdfConfig, company: DocCompany): Promise<JsPDFDoc> {
+/** Table date, dd/mm/yyyy. */
+export function fmtRowDate(lang: DocLang, iso: string): string {
+  return lang === 'ar' ? fmtDocDate(lang, iso) : fmtDateSlash(iso)
+}
+
+/** New A4 document with the language's font and (Arabic) right-to-left text engine set up. */
+export async function createStatementDoc(lang: DocLang): Promise<{ doc: JsPDFDoc; font: string }> {
   const { jsPDF } = await import('jspdf')
-  const { autoTable } = await import('jspdf-autotable')
-  // Dynamic-imported alongside jsPDF/autotable — the ~95KB base64 logo stays
-  // out of the main bundle and only loads when a user actually exports a PDF.
-  const { FARAH_LOGO_PNG_BASE64, FARAH_LOGO_ASPECT_RATIO } = await import('./farahLogoBase64')
-  const lang: DocLang = config.lang ?? 'en'
   const rtl = lang === 'ar'
   // The Arabic font file is large, so Arabic documents are compressed (the
   // English path keeps compress:false so its content stays inspectable).
@@ -574,7 +571,21 @@ export async function buildStatementPdf(config: StatementPdfConfig, company: Doc
     // multi-line cells (descriptions, addresses) don't touch.
     doc.setLineHeightFactor(1.45)
   }
-  const font = rtl ? ARABIC_FONT : 'helvetica'
+  return { doc, font: rtl ? ARABIC_FONT : 'helvetica' }
+}
+
+/**
+ * Builds the PDF document in memory — no browser-download side effects, so
+ * it's directly testable. Returns the live jsPDF instance.
+ */
+export async function buildStatementPdf(config: StatementPdfConfig, company: DocCompany): Promise<JsPDFDoc> {
+  const { autoTable } = await import('jspdf-autotable')
+  // Dynamic-imported alongside jsPDF/autotable — the ~95KB base64 logo stays
+  // out of the main bundle and only loads when a user actually exports a PDF.
+  const { FARAH_LOGO_PNG_BASE64, FARAH_LOGO_ASPECT_RATIO } = await import('./farahLogoBase64')
+  const lang: DocLang = config.lang ?? 'en'
+  const rtl = lang === 'ar'
+  const { doc, font } = await createStatementDoc(lang)
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
   const margin = 18
@@ -610,7 +621,7 @@ export async function buildStatementPdf(config: StatementPdfConfig, company: Doc
   const cellFor = (key: ColKey, r: StatementPdfRow): CellInput => {
     switch (key) {
       case 'ref': return r.ref
-      case 'date': return rtl ? fmtDocDate(lang, r.rawDate) : fmtDateSlash(r.rawDate)
+      case 'date': return fmtRowDate(lang, r.rawDate)
       case 'desc': {
         if (!rtl) return r.desc
         // Arabic: labelled lines (type / product / quantity / branch) when the
@@ -706,6 +717,13 @@ function pdfFilenameFor(config: StatementPdfConfig): string {
  */
 export async function buildStatementPdfFile(config: StatementPdfConfig): Promise<File> {
   const doc = await buildStatementPdf(config, await loadDocCompany())
+  return new File([doc.output('blob')], pdfFilenameFor(config), { type: 'application/pdf' })
+}
+
+/** The compact (small rows, full page) statement as a File, for printing on paper. */
+export async function buildCompactStatementPdfFile(config: StatementPdfConfig): Promise<File> {
+  const { buildCompactStatementPdf } = await import('./statementPdfCompact')
+  const doc = await buildCompactStatementPdf(config, await loadDocCompany())
   return new File([doc.output('blob')], pdfFilenameFor(config), { type: 'application/pdf' })
 }
 

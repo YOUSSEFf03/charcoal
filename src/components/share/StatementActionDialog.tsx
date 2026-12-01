@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { DocumentActionDialog, type DocumentActionContact } from './DocumentActionDialog'
-import { buildStatementPdfFile, exportStatementPdf, type StatementPdfConfig } from '../../lib/statementPdf'
+import { buildCompactStatementPdfFile, buildStatementPdfFile, exportStatementPdf, type StatementPdfConfig } from '../../lib/statementPdf'
 import { t } from '../../lib/i18n/docLabels'
 import type { DocLang, ReceiptLang } from '../../lib/i18n/docLang'
 import { openPdfInNewTab, printCurrentPage } from '../../lib/share/printRoute'
@@ -55,6 +55,7 @@ export function StatementActionDialog({
           }
           return openPdfInNewTab(() => buildStatementPdfFile(withLang(l)))
         },
+        printCompact: (l) => openPdfInNewTab(() => buildCompactStatementPdfFile(withLang(l))),
         download: (l) => exportStatementPdf(withLang(l)),
         buildFile: (l) => buildStatementPdfFile(withLang(l)),
       }}
