@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import farahLogo from '../../assets/farah-charcoal-logo.png'
 import { t, type DocLabelKey } from '../../lib/i18n/docLabels'
 import type { ReceiptLang } from '../../lib/i18n/docLang'
+import type { DocCompany } from '../../lib/companyInfo'
 import { pickName, unitLabel } from '../../lib/i18n/docFormat'
 
 /** Physical paper widths this document supports — see index.css's `.dr-page[data-w]` rules. */
@@ -76,10 +77,13 @@ function Bi({ lang, en, ar }: { lang: ReceiptLang; en: ReactNode; ar: ReactNode 
  */
 export function DeliveryReceiptDocument({
   data,
+  company,
   widthMm,
   lang = 'bilingual',
 }: {
   data: DeliveryReceiptData
+  /** Our contact details (Settings → Company); blank fields are left out of the footer. */
+  company: DocCompany
   widthMm: ReceiptWidthMm
   lang?: ReceiptLang
 }) {
@@ -209,14 +213,16 @@ export function DeliveryReceiptDocument({
       </div>
 
       <div className="dr-footer">
-        <span>
-          <i className="ti ti-map-pin" />{' '}
-          {lang === 'bilingual' && <>{en('receipt.footerAddress')} <span className="dr-th-ar">{ar('receipt.footerAddress')}</span></>}
-          {lang === 'en' && en('receipt.footerAddress')}
-          {isAr && ar('receipt.footerAddress')}
-        </span>
-        <span><i className="ti ti-phone" /> {ltr('+961 70 123 456')}</span>
-        <span><i className="ti ti-mail" /> {ltr('info@farahcharcoal.com')}</span>
+        {(isAr ? company.addressAr : company.address) && (
+          <span>
+            <i className="ti ti-map-pin" />{' '}
+            {lang === 'bilingual' && <>{company.address}{company.addressAr !== company.address && <> <span className="dr-th-ar">{company.addressAr}</span></>}</>}
+            {lang === 'en' && company.address}
+            {isAr && company.addressAr}
+          </span>
+        )}
+        {company.phone && <span><i className="ti ti-phone" /> {ltr(company.phone)}</span>}
+        {company.email && <span><i className="ti ti-mail" /> {ltr(company.email)}</span>}
         <span><i className="ti ti-world" /> {ltr('www.farahcharcoal.com')}</span>
       </div>
     </div>

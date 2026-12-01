@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { jsPDF } from 'jspdf'
 import {
   buildStatementPdf,
@@ -8,8 +8,15 @@ import {
   type StatementPdfConfig,
 } from './statementPdf'
 import { DOC_LABELS } from './i18n/docLabels'
-import { COMPANY_INFO } from './companyInfo'
+import { COMPANY_NAME } from './companyInfo'
 import { reorderRtl, toVisualRtl, wrapRtl } from './pdfRtl'
+
+// buildStatementPdfFile() reads our details from Settings.
+vi.mock('./api', () => ({
+  api: { get: async () => ({ data: { phone: '03454385', address: 'rachiine main road', addressAr: 'رشعين - الطريق الرئيسي', email: '' } }) },
+}))
+
+const company = { phone: '03454385', address: 'rachiine main road', addressAr: 'رشعين - الطريق الرئيسي', email: '' }
 
 function baseConfig(overrides: Partial<StatementPdfConfig> = {}): StatementPdfConfig {
   return {
@@ -99,7 +106,7 @@ describe('Arabic glyph order actually drawn', () => {
   const expectedDrawn = (s: string) => Array.from(shapeOnce(s)).reverse().join('')
 
   it('draws Arabic right-to-left exactly once — not backwards (regression: reversed twice)', async () => {
-    const drawn = await captureDrawnText(() => buildStatementPdf(baseConfig({ lang: 'ar' })))
+    const drawn = await captureDrawnText(() => buildStatementPdf(baseConfig({ lang: 'ar' }), company))
     const L = DOC_LABELS.ar
     expect(drawn).toContain(expectedDrawn(L['statement.title']))
     expect(drawn).toContain(expectedDrawn(L['statement.closingBalance']))
@@ -110,13 +117,13 @@ describe('Arabic glyph order actually drawn', () => {
   })
 
   it('never fuses "ال" into a lam-alef ligature (regression: "إجمالي" printed as "إجملاي")', async () => {
-    const drawn = await captureDrawnText(() => buildStatementPdf(baseConfig({ lang: 'ar' })))
+    const drawn = await captureDrawnText(() => buildStatementPdf(baseConfig({ lang: 'ar' }), company))
     expect(drawn).toContain(expectedDrawn(DOC_LABELS.ar['statement.totalDebit']))
     expect(drawn).toContain(expectedDrawn(DOC_LABELS.ar['statement.totalCredit']))
   })
 
   it('keeps Latin/number runs left-to-right inside an Arabic line (dates in the period line)', async () => {
-    const drawn = await captureDrawnText(() => buildStatementPdf(baseConfig({ lang: 'ar' })))
+    const drawn = await captureDrawnText(() => buildStatementPdf(baseConfig({ lang: 'ar' }), company))
     const period = drawn.find((s) => s.includes('04/07/2026'))
     expect(period).toBeDefined()
     // Both dates survive intact (no digit run reversed), start date before the end date in reading order (rightmost first).
@@ -135,24 +142,26 @@ describe('statementColumnOrder', () => {
 
 describe('buildStatementPdf — lang: ar', () => {
   it('registers the embedded Arabic font (regular + bold) and does not register it for English', async () => {
-    const ar = await buildStatementPdf(baseConfig({ lang: 'ar' }))
+    const ar = await buildStatementPdf(baseConfig({ lang: 'ar' }), company)
     const fonts = ar.getFontList()
     expect(Object.keys(fonts)).toContain('Amiri')
     expect(fonts.Amiri).toEqual(expect.arrayContaining(['normal', 'bold']))
 
-    const en = await buildStatementPdf(baseConfig())
+    const en = await buildStatementPdf(baseConfig(), company)
     expect(Object.keys(en.getFontList())).not.toContain('Amiri')
   })
 
   it('draws Arabic labels from DOC_LABELS, mirrored column headers, Arabic client name, Western digits', async () => {
-    const calls = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar' })))
+    const calls = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar' }), company))
     const L = DOC_LABELS.ar
     // Strings reach text() in logical order (jsPDF reorders them — see pdfRtl.ts).
     const visual = (s: string) => s
 
     expect(calls).toContain(visual(L['statement.title']))
     expect(calls).toContain(visual(L['statement.closingBalance']))
-    expect(calls).toContain(visual(COMPANY_INFO.nameAr))
+    expect(calls).toContain(visual(COMPANY_NAME.ar))
+    expect(calls).toContain(company.addressAr)
+    expect(calls).toContain(company.phone)
     // Arabic client name is used in the title block and info panel (not the English one).
     expect(calls.some((c) => c.includes('GLOBAL CONSTRUCTION'))).toBe(false)
     expect(calls).toContain(visual('مجموعة غلوبال للإنشاءات'))
@@ -170,18 +179,18 @@ describe('buildStatementPdf — lang: ar', () => {
   })
 
   it('prints the period as "من {from} إلى {to}" and handles open-ended periods', async () => {
-    const both = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar' })))
+    const both = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar' }), company))
     expect(both).toContain('فترة الكشف: من 04/07/2026 إلى 19/08/2026')
-    const toOnly = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar', from: null })))
+    const toOnly = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar', from: null }), company))
     expect(toOnly).toContain('فترة الكشف: حتى 19/08/2026')
-    const none = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar', from: null, to: null })))
+    const none = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar', from: null, to: null }), company))
     expect(none).toContain('فترة الكشف: جميع الحركات')
     expect(none.join('\n')).not.toMatch(/—\s*—/)
   })
 
   it('cleans the phone and leaves out missing details instead of printing "—"', async () => {
     const calls = await captureTextCalls(() =>
-      buildStatementPdf(baseConfig({ lang: 'ar', client: { name: 'X', nameAr: 'س', address: null, phone: '`23123123', currency: 'USD' } })),
+      buildStatementPdf(baseConfig({ lang: 'ar', client: { name: 'X', nameAr: 'س', address: null, phone: '`23123123', currency: 'USD' } }), company),
     )
     expect(calls).toContain('23123123')
     expect(calls.some((c) => c.includes('`'))).toBe(false)
@@ -196,7 +205,7 @@ describe('buildStatementPdf — lang: ar', () => {
       openingBalance: 100,
       rows: [{ ref: 'SO-0691', rawDate: '2026-07-05T00:00:00.000Z', desc: 'Order Sale · 500.000 kg BBQ Hardwood Grade A - hanmra', debit: 500, credit: 0, balance: 600 }],
       periodDebitTotal: 500, periodCreditTotal: 0, closingBalance: 600,
-    })))
+    }), company))
     const joined = calls.join('\n')
     // The product line may wrap inside the description column.
     expect(joined).toMatch(/المنتج: BBQ\s+Hardwood\s+Grade\s+A/)
@@ -210,30 +219,30 @@ describe('buildStatementPdf — lang: ar', () => {
   })
 
   it('states a credit balance in the client\'s favour, and settled at zero', async () => {
-    const credit = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar', closingBalance: -50 })))
+    const credit = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar', closingBalance: -50 }), company))
     expect(credit).toContain(DOC_LABELS.ar['statement.status.credit'])
-    const settled = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar', closingBalance: 0 })))
+    const settled = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar', closingBalance: 0 }), company))
     expect(settled).toContain(DOC_LABELS.ar['statement.status.settled'])
-    const supplier = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar', partyLabel: 'Supplier' })))
+    const supplier = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'ar', partyLabel: 'Supplier' }), company))
     expect(supplier).not.toContain(DOC_LABELS.ar['statement.status.owed'])
   })
 
   it('falls back to the English name when no Arabic name is provided', async () => {
     const calls = await captureTextCalls(() =>
-      buildStatementPdf(baseConfig({ lang: 'ar', client: { name: 'ACME LTD', address: null, phone: null, currency: 'USD' } })),
+      buildStatementPdf(baseConfig({ lang: 'ar', client: { name: 'ACME LTD', address: null, phone: null, currency: 'USD' } }), company),
     )
     expect(calls).toContain('ACME LTD')
   })
 
   it('leaves English output untouched when lang is omitted or "en" (nameAr ignored, Helvetica only)', async () => {
-    const plain = await captureTextCalls(() => buildStatementPdf(baseConfig()))
-    const explicit = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'en' })))
+    const plain = await captureTextCalls(() => buildStatementPdf(baseConfig(), company))
+    const explicit = await captureTextCalls(() => buildStatementPdf(baseConfig({ lang: 'en' }), company))
     expect(explicit).toEqual(plain)
     expect(plain).toContain('STATEMENT OF ACCOUNT')
     expect(plain).toContain('Statement Period: 04 Jul 2026 — 19 Aug 2026')
     expect(plain).toContain('$9,440.55')
     expect(plain.some((c) => c.includes('مجموعة'))).toBe(false)
-    const doc = await buildStatementPdf(baseConfig())
+    const doc = await buildStatementPdf(baseConfig(), company)
     expect(Object.keys(doc.getFontList())).not.toContain('Amiri')
   })
 })

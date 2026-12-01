@@ -10,6 +10,11 @@ const mockRenderToPdf = vi.fn(async (_el: ReactElement, name: string, _opts?: un
 vi.mock('../../lib/share/renderDocument', () => ({
   renderElementToPdfFile: (el: ReactElement, name: string, opts?: unknown) => mockRenderToPdf(el, name, opts),
 }))
+const company = { phone: '03454385', address: 'rachiine main road', addressAr: 'رشعين - الطريق الرئيسي', email: '' }
+vi.mock('../../lib/companyInfo', async (orig) => ({
+  ...(await orig<typeof import('../../lib/companyInfo')>()),
+  loadDocCompany: async () => company,
+}))
 vi.mock('../../hooks/useTranslation', () => ({ useArabicTranslations: () => new Map<string, string>() }))
 
 import { DeliveryReceiptActionDialog } from './DeliveryReceiptActionDialog'
@@ -72,7 +77,7 @@ describe('DeliveryReceiptActionDialog', () => {
     await waitFor(() => expect(mockRenderToPdf).toHaveBeenCalledTimes(1))
     const [el, name] = mockRenderToPdf.mock.calls[0]
     expect(name).toBe('Delivery Receipt SO-0099 (EN).pdf')
-    expect(el.props).toMatchObject({ lang: 'en', widthMm: 210 })
+    expect(el.props).toMatchObject({ lang: 'en', widthMm: 210, company })
     expect(el.props.data).toMatchObject({ receiptNo: 'SO-0099', customerName: 'Acme Trading', totalQuantity: 10, totalAmount: 100 })
   })
 

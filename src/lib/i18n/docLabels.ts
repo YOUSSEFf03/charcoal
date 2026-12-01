@@ -56,7 +56,6 @@ const DOC_LABELS_EN = {
   'receipt.totalItems': 'Total Items',
   'receipt.totalQuantity': 'Total Quantity',
   'receipt.totalAmount': 'TOTAL AMOUNT',
-  'receipt.footerAddress': 'Zgharta, North Lebanon, Lebanon',
 
   // ── Invoice ──
   'invoice.taxInvoice': 'Tax Invoice',
@@ -314,7 +313,6 @@ const DOC_LABELS_AR: Record<DocLabelKey, string> = {
   'receipt.totalItems': 'إجمالي الأصناف', // (existing)
   'receipt.totalQuantity': 'إجمالي الكمية', // (existing)
   'receipt.totalAmount': 'الإجمالي', // (existing; receipt prints it as "الإجمالي (CUR)")
-  'receipt.footerAddress': 'زغرتا، شمال لبنان، لبنان', // (existing)
 
   // ── Invoice ──
   'invoice.taxInvoice': 'فاتورة ضريبية',

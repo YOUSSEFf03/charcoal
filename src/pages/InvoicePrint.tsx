@@ -1,6 +1,8 @@
 
 import { useParams } from 'react-router-dom'
 import { useInvoice } from '../hooks/useInvoices'
+import { useCompanyInfo } from '../hooks/useSettings'
+import { toDocCompany } from '../lib/companyInfo'
 import { useDocLang } from '../lib/i18n/useDocLang'
 import { DocLangToggle } from '../components/ui/DocLangToggle'
 import { t } from '../lib/i18n/docLabels'
@@ -23,8 +25,9 @@ export default function InvoicePrint() {
   const { id } = useParams<{ id: string }>()
   const [lang, setLang] = useDocLang('en')
   const { data: invoice, isLoading, isError, error } = useInvoice(id ?? '')
+  const companyQ = useCompanyInfo()
 
-  if (isLoading) {
+  if (isLoading || companyQ.isLoading) {
     return (
       <div style={{ minHeight: '100vh', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div
@@ -42,12 +45,12 @@ export default function InvoicePrint() {
     )
   }
 
-  if (isError || !invoice) {
+  if (isError || !invoice || !companyQ.data) {
     const status = (error as any)?.status as number | undefined
     const msg =
       status === 401 ? t(lang, 'invoice.authRequired') :
       status === 404 ? t(lang, 'invoice.notFound') :
-      isError ? t(lang, 'invoice.loadFailed') :
+      isError || companyQ.isError ? t(lang, 'invoice.loadFailed') :
       t(lang, 'invoice.notFound')
     return (
       <div
@@ -78,7 +81,7 @@ export default function InvoicePrint() {
         </div>
       </div>
 
-      <InvoiceDocument invoice={invoice} lang={lang} />
+      <InvoiceDocument invoice={invoice} lang={lang} company={toDocCompany(companyQ.data)} />
 
       <style>{`
         @media print {

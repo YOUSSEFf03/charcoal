@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useOrder } from '../hooks/useOrders'
 import { useBagTypes } from '../hooks/useBagTypes'
+import { useCompanyInfo } from '../hooks/useSettings'
+import { toDocCompany } from '../lib/companyInfo'
 import { useArabicTranslations } from '../hooks/useTranslation'
 import { buildDeliveryReceiptData, receiptNeedsTranslation } from '../components/receipt/buildDeliveryReceiptData'
 import { useDocLang } from '../lib/i18n/useDocLang'
@@ -31,6 +33,7 @@ export default function DeliveryReceiptPrint() {
   const { id } = useParams<{ id: string }>()
   const orderQ = useOrder(id ?? '')
   const bagTypesQ = useBagTypes()
+  const companyQ = useCompanyInfo()
   const order = orderQ.data
   const [widthMm, setWidthMm] = useState<ReceiptWidthMm>(loadStoredWidth)
   // ?lang=bilingual|en|ar — absent keeps the historical bilingual layout.
@@ -44,7 +47,7 @@ export default function DeliveryReceiptPrint() {
   const bagTypes = bagTypesQ.data ?? []
   const translations = useArabicTranslations(receiptNeedsTranslation(order, lang) && order ? [order.charcoalType] : [])
 
-  if (orderQ.isLoading || bagTypesQ.isLoading) {
+  if (orderQ.isLoading || bagTypesQ.isLoading || companyQ.isLoading) {
     return (
       <div style={{ minHeight: '100vh', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ width: 32, height: 32, border: '3px solid #ddd', borderTopColor: '#1a1a1a', borderRadius: '50%', animation: 'drprint-spin 0.8s linear infinite' }} />
@@ -62,6 +65,14 @@ export default function DeliveryReceiptPrint() {
     return (
       <div style={{ minHeight: '100vh', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, color: '#666' }}>
         {msg}
+      </div>
+    )
+  }
+
+  if (!companyQ.data) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, color: '#666' }}>
+        Failed to load company details
       </div>
     )
   }
@@ -100,7 +111,7 @@ export default function DeliveryReceiptPrint() {
         </div>
       </div>
 
-      <DeliveryReceiptDocument data={data} widthMm={widthMm} lang={lang} />
+      <DeliveryReceiptDocument data={data} company={toDocCompany(companyQ.data)} widthMm={widthMm} lang={lang} />
 
       <style>{`
         @page { size: ${widthMm}mm auto; margin: 6mm; }

@@ -4,7 +4,7 @@ import { fmtDocDate, fmtDocMoney, unitLabel, pickName } from './docFormat'
 import { docDir, parseDocLang } from './docLang'
 import { formatDate } from '../date'
 import { formatUsd } from '../money'
-import { COMPANY_INFO } from '../companyInfo'
+import { COMPANY_NAME, toDocCompany } from '../companyInfo'
 
 const placeholders = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort()
 
@@ -35,12 +35,15 @@ describe('DOC_LABELS', () => {
   })
 })
 
-describe('COMPANY_INFO', () => {
-  it('keeps English fields and adds Arabic ones', () => {
-    expect(COMPANY_INFO.name).toBe('Farah Charcoal')
-    expect(COMPANY_INFO.address).toBe('Zgharta, Lebanon')
-    expect(COMPANY_INFO.nameAr).toBe('فرح للفحم')
-    expect(COMPANY_INFO.addressAr).toBe('زغرتا، لبنان')
+describe('company details on documents', () => {
+  it('keeps the English and Arabic names', () => {
+    expect(COMPANY_NAME).toEqual({ en: 'Farah Charcoal', ar: 'فرح للفحم' })
+  })
+
+  it('toDocCompany uses Settings values only: trims, falls back to the English address, never invents', () => {
+    expect(toDocCompany({ phone: ' 03454385 ', address: 'rachiine main road', addressAr: '', email: '' }))
+      .toEqual({ phone: '03454385', address: 'rachiine main road', addressAr: 'rachiine main road', email: '' })
+    expect(toDocCompany({})).toEqual({ phone: '', address: '', addressAr: '', email: '' })
   })
 })
 

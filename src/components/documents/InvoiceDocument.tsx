@@ -1,7 +1,7 @@
 import { t } from '../../lib/i18n/docLabels'
 import { fmtDocDate, pickName } from '../../lib/i18n/docFormat'
 import type { DocLang } from '../../lib/i18n/docLang'
-import { COMPANY_INFO } from '../../lib/companyInfo'
+import { COMPANY_NAME, type DocCompany } from '../../lib/companyInfo'
 import { invoiceLineView, invoiceStatusKey } from '../../lib/invoiceView'
 import { primaryPhoneForDisplay } from '../../lib/phoneDisplay'
 import type { InvoiceDetail } from '../../lib/types'
@@ -18,8 +18,8 @@ import { Ltr } from '../receipt/Ltr'
  * product + labelled quantity / unit price, and a payment-status line. All
  * amounts are the server's values; nothing is recalculated.
  */
-export function InvoiceDocument({ invoice, lang }: { invoice: InvoiceDetail; lang: DocLang }) {
-  if (lang === 'ar') return <InvoiceDocumentAr invoice={invoice} />
+export function InvoiceDocument({ invoice, lang, company }: { invoice: InvoiceDetail; lang: DocLang; company: DocCompany }) {
+  if (lang === 'ar') return <InvoiceDocumentAr invoice={invoice} company={company} />
 
   const issuedDate = invoice.issuedAt ?? invoice.createdAt
   const fmtDate = (iso: string) =>
@@ -72,7 +72,7 @@ export function InvoiceDocument({ invoice, lang }: { invoice: InvoiceDetail; lan
 const STATUS_COLOR = { owed: 'var(--red)', paid: 'var(--accent)', overpaid: 'var(--accent)' } as const
 
 /** Arabic invoice: RTL, labelled and structured. Numbers/refs/dates stay LTR-isolated. */
-function InvoiceDocumentAr({ invoice }: { invoice: InvoiceDetail }) {
+function InvoiceDocumentAr({ invoice, company }: { invoice: InvoiceDetail; company: DocCompany }) {
   const lang: DocLang = 'ar'
   const fmtDate = (iso: string) => fmtDocDate(lang, iso)
   const displayRef = invoice.displayId ?? invoice.id
@@ -88,8 +88,8 @@ function InvoiceDocumentAr({ invoice }: { invoice: InvoiceDetail }) {
 
   return (
     <div className="receipt inv-ar" dir="rtl" lang="ar" style={{ width: '100%', maxWidth: 380 }}>
-      <div className="receipt-title">{COMPANY_INFO.nameAr}</div>
-      {COMPANY_INFO.addressAr && <div className="inv-company">{COMPANY_INFO.addressAr}</div>}
+      <div className="receipt-title">{COMPANY_NAME.ar}</div>
+      {company.addressAr && <div className="inv-company">{company.addressAr}</div>}
       <div className="receipt-sub">{t(lang, 'invoice.taxInvoice')}</div>
       <hr className="receipt-divider" />
 

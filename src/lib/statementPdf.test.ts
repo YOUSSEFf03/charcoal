@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildStatementPdf, statementPdfFilename, sanitizeFilenamePart, type StatementPdfConfig } from './statementPdf'
-import { COMPANY_INFO } from './companyInfo'
+import { COMPANY_NAME } from './companyInfo'
 
 /**
  * jsPDF's default (non-embedded) Helvetica font writes text as literal
@@ -22,6 +22,8 @@ async function extractPdfText(docPromise: ReturnType<typeof buildStatementPdf>):
     .map((m) => m.slice(1, -1).replace(/\\([()\\])/g, '$1'))
     .join(' ')
 }
+
+const company = { phone: '03454385', address: 'rachiine main road', addressAr: 'رشعين - الطريق الرئيسي', email: '' }
 
 function baseConfig(overrides: Partial<StatementPdfConfig> = {}): StatementPdfConfig {
   return {
@@ -60,19 +62,28 @@ describe('sanitizeFilenamePart / statementPdfFilename', () => {
 
 describe('buildStatementPdf — content', () => {
   it('includes the client name from the provided config, not a hardcoded sample value', async () => {
-    const text = await extractPdfText(buildStatementPdf(baseConfig()))
+    const text = await extractPdfText(buildStatementPdf(baseConfig(), company))
     expect(text).toContain('GLOBAL CONSTRUCTION GROUP SAL')
   })
 
   it('includes our company identity (name, address, phone) as the issuer', async () => {
-    const text = await extractPdfText(buildStatementPdf(baseConfig()))
-    expect(text).toContain(COMPANY_INFO.name)
-    expect(text).toContain(COMPANY_INFO.address)
-    expect(text).toContain(COMPANY_INFO.phone)
+    const text = await extractPdfText(buildStatementPdf(baseConfig(), company))
+    expect(text).toContain(COMPANY_NAME.en)
+    expect(text).toContain(company.address)
+    expect(text).toContain(company.phone)
+    expect(text).not.toContain('+961 1 234 567')
+    expect(text).not.toContain('Zgharta')
+  })
+
+  it('leaves out blank company details', async () => {
+    const text = await extractPdfText(buildStatementPdf(baseConfig(), { phone: '', address: '', addressAr: '', email: '' }))
+    expect(text).toContain(COMPANY_NAME.en)
+    expect(text).not.toContain(company.phone)
+    expect(text).not.toContain(company.address)
   })
 
   it('includes the statement title and the client currency — not an assumed USD', async () => {
-    const text = await extractPdfText(buildStatementPdf(baseConfig({ client: { name: 'Client X', address: null, phone: null, currency: 'LBP' } })))
+    const text = await extractPdfText(buildStatementPdf(baseConfig({ client: { name: 'Client X', address: null, phone: null, currency: 'LBP' } }), company))
     expect(text).toContain('STATEMENT OF ACCOUNT')
     expect(text).toContain('LBP')
     // LBP has no standard ASCII symbol, so it falls back to its currency
@@ -81,7 +92,7 @@ describe('buildStatementPdf — content', () => {
   })
 
   it('uses the correct currency symbol for USD and EUR, and falls back to the plain code otherwise', async () => {
-    const usdText = await extractPdfText(buildStatementPdf(baseConfig({ closingBalance: 2027.97 })))
+    const usdText = await extractPdfText(buildStatementPdf(baseConfig({ closingBalance: 2027.97 }), company))
     expect(usdText).toContain('$2,027.97')
 
     // The € glyph is WinAnsiEncoding code point 0x80 — this test's crude
@@ -94,29 +105,29 @@ describe('buildStatementPdf — content', () => {
     const eurText = await extractPdfText(buildStatementPdf(baseConfig({
       client: { name: 'Client X', address: null, phone: null, currency: 'EUR' },
       closingBalance: 2027.97,
-    })))
+    }), company))
     expect(eurText).toContain('2,027.97')
     expect(eurText).not.toContain('$')
 
     const lbpText = await extractPdfText(buildStatementPdf(baseConfig({
       client: { name: 'Client X', address: null, phone: null, currency: 'LBP' },
       closingBalance: 2027.97,
-    })))
+    }), company))
     expect(lbpText).toContain('LBP 2,027.97')
   })
 
   it('shows the selected From date, human-readable, not today\'s date', async () => {
-    const text = await extractPdfText(buildStatementPdf(baseConfig({ from: '2026-07-04T00:00:00.000Z' })))
+    const text = await extractPdfText(buildStatementPdf(baseConfig({ from: '2026-07-04T00:00:00.000Z' }), company))
     expect(text).toContain('04 Jul 2026')
   })
 
   it('shows the selected To date, human-readable, not today\'s date', async () => {
-    const text = await extractPdfText(buildStatementPdf(baseConfig({ to: '2026-08-19T00:00:00.000Z' })))
+    const text = await extractPdfText(buildStatementPdf(baseConfig({ to: '2026-08-19T00:00:00.000Z' }), company))
     expect(text).toContain('19 Aug 2026')
   })
 
   it('never fabricates a date when a bound is genuinely absent (no real-looking date leaks in)', async () => {
-    const text = await extractPdfText(buildStatementPdf(baseConfig({ from: null, to: null })))
+    const text = await extractPdfText(buildStatementPdf(baseConfig({ from: null, to: null }), company))
     expect(text).toContain('Statement Period:')
     // A real date would read like "Statement Period: 04 Jul ..." — with both
     // bounds null there must be no digit directly after the label.
@@ -132,7 +143,7 @@ describe('buildStatementPdf — content', () => {
       credit: 0,
       balance: 10 + i,
     }))
-    const doc = await buildStatementPdf(baseConfig({ rows, periodDebitTotal: rows.reduce((s, r) => s + r.debit, 0), periodCreditTotal: 0 }))
+    const doc = await buildStatementPdf(baseConfig({ rows, periodDebitTotal: rows.reduce((s, r) => s + r.debit, 0), periodCreditTotal: 0 }), company)
     const text = await extractPdfText(Promise.resolve(doc))
     // A paginated UI page would only ever show the first ~20 rows — assert
     // rows well past any such page boundary are present.
@@ -150,7 +161,7 @@ describe('buildStatementPdf — content', () => {
       credit: 0,
       balance: 10 + i,
     }))
-    const doc = await buildStatementPdf(baseConfig({ rows, periodDebitTotal: rows.reduce((s, r) => s + r.debit, 0), periodCreditTotal: 0 }))
+    const doc = await buildStatementPdf(baseConfig({ rows, periodDebitTotal: rows.reduce((s, r) => s + r.debit, 0), periodCreditTotal: 0 }), company)
     expect(doc.getNumberOfPages()).toBeGreaterThan(1)
     const text = await extractPdfText(Promise.resolve(doc))
     const pageCount = doc.getNumberOfPages()
@@ -165,19 +176,19 @@ describe('buildStatementPdf — content', () => {
     const text = await extractPdfText(buildStatementPdf(baseConfig({
       rows: [{ ref: 'SI-1', rawDate: '2026-07-10T00:00:00.000Z', desc: 'Sales Invoice', debit: 100, credit: 0, balance: 100 }],
       periodDebitTotal: 100, periodCreditTotal: 0, closingBalance: 100,
-    })))
+    }), company))
     expect(text).toContain('SI-1')
     expect(text).toContain('ACCOUNT SUMMARY')
   })
 
   it('shows the opening balance as a distinct labeled block, not an ordinary transaction row', async () => {
-    const text = await extractPdfText(buildStatementPdf(baseConfig({ openingBalance: 1234.56 })))
+    const text = await extractPdfText(buildStatementPdf(baseConfig({ openingBalance: 1234.56 }), company))
     expect(text).toContain('OPENING BALANCE')
     expect(text).toContain('$1,234.56')
   })
 
   it('shows Total Debit, Total Credit, and an emphasized Closing Balance that reconcile with the provided figures', async () => {
-    const text = await extractPdfText(buildStatementPdf(baseConfig()))
+    const text = await extractPdfText(buildStatementPdf(baseConfig(), company))
     expect(text).toContain('ACCOUNT SUMMARY')
     expect(text).toContain('Total Debit')
     expect(text).toContain('Total Credit')
@@ -193,7 +204,7 @@ describe('buildStatementPdf — content', () => {
     const text = await extractPdfText(buildStatementPdf(baseConfig({
       rows: [{ ref: 'SI-1', rawDate: '2026-07-10T00:00:00.000Z', desc: 'Sales Invoice', debit: 321.5, credit: 0, balance: 321.5 }],
       periodDebitTotal: 321.5, periodCreditTotal: 0, closingBalance: 321.5,
-    })))
+    }), company))
     expect(text).toContain('$321.50')
   })
 
@@ -201,7 +212,7 @@ describe('buildStatementPdf — content', () => {
     const text = await extractPdfText(buildStatementPdf(baseConfig({
       rows: [{ ref: 'RV-1', rawDate: '2026-07-10T00:00:00.000Z', desc: 'Cash receipt', debit: 0, credit: 200, balance: -200 }],
       periodDebitTotal: 0, periodCreditTotal: 200, closingBalance: -200,
-    })))
+    }), company))
     expect(text).toContain('-$200.00')
     expect(text).not.toMatch(/\bCR\b/)
   })
@@ -211,7 +222,7 @@ describe('buildStatementPdf — content', () => {
       openingBalance: 500,
       rows: [{ ref: 'SI-1', rawDate: '2026-07-10T00:00:00.000Z', desc: 'Sales Invoice', debit: 100, credit: 0, balance: 600 }],
       periodDebitTotal: 100, periodCreditTotal: 0, closingBalance: 600,
-    })))
+    }), company))
     expect(owedText).not.toMatch(/\bDB\b/)
     expect(owedText).not.toMatch(/\bCR\b/)
     // The figures themselves must be unaffected — same numbers, just without the suffix.
@@ -222,7 +233,7 @@ describe('buildStatementPdf — content', () => {
       openingBalance: -500,
       rows: [{ ref: 'RV-1', rawDate: '2026-07-10T00:00:00.000Z', desc: 'Cash receipt', debit: 0, credit: 100, balance: -600 }],
       periodDebitTotal: 0, periodCreditTotal: 100, closingBalance: -600,
-    })))
+    }), company))
     expect(inCreditText).not.toMatch(/\bDB\b/)
     expect(inCreditText).not.toMatch(/\bCR\b/)
     expect(inCreditText).toContain('-$500.00')
@@ -230,13 +241,13 @@ describe('buildStatementPdf — content', () => {
   })
 
   it('never includes PID or Financial Number — explicitly excluded per product decision', async () => {
-    const text = await extractPdfText(buildStatementPdf(baseConfig()))
+    const text = await extractPdfText(buildStatementPdf(baseConfig(), company))
     expect(text).not.toMatch(/PID/)
     expect(text).not.toMatch(/Financial Number/i)
   })
 
   it('shows a "Page X of Y" footer with the client name', async () => {
-    const text = await extractPdfText(buildStatementPdf(baseConfig()))
+    const text = await extractPdfText(buildStatementPdf(baseConfig(), company))
     expect(text).toContain('Page 1 of 1')
     // The dash separator is jsPDF's WinAnsi em-dash byte, which this test's
     // crude latin1 text extraction doesn't round-trip as a plain space —
@@ -253,7 +264,7 @@ describe('buildStatementPdf — row colours', () => {
     rows: baseConfig().rows.map((r) => ({ ...r, color: r.credit ? PAY : null })),
     legend: [{ label: 'Payment', kind: 'payment', ...PAY }],
   })
-  const raw = async (cfg: StatementPdfConfig) => Buffer.from((await buildStatementPdf(cfg)).output('arraybuffer')).toString('latin1')
+  const raw = async (cfg: StatementPdfConfig) => Buffer.from((await buildStatementPdf(cfg, company)).output('arraybuffer')).toString('latin1')
   // jsPDF writes rgb fills as 0–1 fractions.
   const TINT = /0[.]84\d* 0\.94\d* 0\.87\d* rg/g
   const BAR = /0\.11\d* 0\.4[12]\d* 0\.29\d* rg/g
@@ -264,13 +275,13 @@ describe('buildStatementPdf — row colours', () => {
     expect((plain.match(TINT) ?? []).length).toBe(0)
     expect((col.match(TINT) ?? []).length).toBeGreaterThanOrEqual(6)
     expect((col.match(BAR) ?? []).length).toBeGreaterThan((plain.match(BAR) ?? []).length)
-    const numbers = async (c: StatementPdfConfig) => (await extractPdfText(buildStatementPdf(c))).match(/-?\$[\d,.]+/g)
+    const numbers = async (c: StatementPdfConfig) => (await extractPdfText(buildStatementPdf(c, company))).match(/-?\$[\d,.]+/g)
     expect(await numbers(coloured())).toEqual(await numbers(baseConfig()))
   })
 
   it('builds in Arabic and across many pages', async () => {
     const rows = Array.from({ length: 120 }, (_, i) => ({ ...baseConfig().rows[0], ref: `SI-${i}`, color: PAY }))
-    expect((await buildStatementPdf({ ...coloured(), rows })).getNumberOfPages()).toBeGreaterThan(2)
-    expect((await buildStatementPdf({ ...coloured(), lang: 'ar' })).getNumberOfPages()).toBe(1)
+    expect((await buildStatementPdf({ ...coloured(), rows }, company)).getNumberOfPages()).toBeGreaterThan(2)
+    expect((await buildStatementPdf({ ...coloured(), lang: 'ar' }, company)).getNumberOfPages()).toBe(1)
   })
 })

@@ -35,6 +35,10 @@ vi.mock('../hooks/useBagTypes', () => ({
 }))
 vi.mock('../hooks/useTranslation', () => ({ useArabicTranslations: () => new Map<string, string>() }))
 
+const companyInfo = { name: 'farah charcoal', phone: '03454385', address: 'rachiine main road', addressAr: 'رشعين - الطريق الرئيسي', taxNo: '', email: '', footer: '' }
+const mockCompany = vi.fn((): unknown => ({ data: companyInfo, isLoading: false, isError: false }))
+vi.mock('../hooks/useSettings', () => ({ useCompanyInfo: () => mockCompany() }))
+
 const invoice = {
   id: 'inv-1',
   displayId: 'INV-100',
@@ -162,6 +166,28 @@ describe('DeliveryReceiptPrint languages', () => {
   })
 })
 
+describe('DeliveryReceiptPrint company details', () => {
+  const footer = (qs = '') => receipt(qs).container.querySelector('.dr-footer') as HTMLElement
+
+  it('prints the phone and address saved in Settings, never placeholders; blank email left out', () => {
+    for (const qs of ['', '?lang=en', '?lang=ar']) {
+      const text = footer(qs).textContent!
+      expect(text).toContain('03454385')
+      expect(text).not.toMatch(/\+961|Zgharta|زغرتا|@/)
+      if (qs !== '?lang=ar') expect(text).toContain('rachiine main road')
+      if (qs !== '?lang=en') expect(text).toContain('رشعين - الطريق الرئيسي')
+      cleanup()
+    }
+  })
+
+  it('shows an error instead of a receipt when Settings cannot be loaded', () => {
+    mockCompany.mockReturnValueOnce({ data: undefined, isLoading: false, isError: true })
+    const { container } = receipt()
+    expect(docRoot(container)).toBeNull()
+    expect(screen.getByText('Failed to load company details')).toBeTruthy()
+  })
+})
+
 describe('InvoicePrint languages', () => {
   const inv = (qs = '') => renderAt(`/invoice/inv-1${qs}`, '/invoice/:id', <InvoicePrint />)
 
@@ -195,7 +221,7 @@ describe('InvoicePrint languages', () => {
   it('lang=ar: structured items, payment status, company address; missing phone/order/price left out', () => {
     const { container } = inv('?lang=ar')
     const card = container.querySelector('.receipt') as HTMLElement
-    expect(within(card).getByText('زغرتا، لبنان')).toBeTruthy()
+    expect(within(card).getByText('رشعين - الطريق الرئيسي')).toBeTruthy()
     expect(within(card).getByText('البيان')).toBeTruthy()
     expect(within(card).getByText('5kg bag')).toBeTruthy()
     expect(card.querySelector('.inv-item-meta')!.textContent).toBe('الكمية: 3 كيس')

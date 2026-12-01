@@ -16,7 +16,7 @@ import type { jsPDF as JsPDFDoc } from 'jspdf'
 import type { CellInput, RowInput } from 'jspdf-autotable'
 import { formatUsd } from './money'
 import { formatDate } from './date'
-import { COMPANY_INFO } from './companyInfo'
+import { COMPANY_NAME, loadDocCompany, type DocCompany } from './companyInfo'
 import type { DocLang } from './i18n/docLang'
 import { t } from './i18n/docLabels'
 import { fmtDocDate, fmtDocMoney, pickName, unitLabel } from './i18n/docFormat'
@@ -274,7 +274,7 @@ function textEnd(L: Layout, s: string, x: number, y: number) {
   L.doc.text(rtlText(L, s), x, y, { align: L.rtl ? 'left' : 'right' })
 }
 
-function drawHeader(L: Layout, logo: { base64: string; aspectRatio: number }): number {
+function drawHeader(L: Layout, logo: { base64: string; aspectRatio: number }, company: DocCompany): number {
   const { doc, margin, contentRight } = L
   let y = margin
 
@@ -288,13 +288,13 @@ function drawHeader(L: Layout, logo: { base64: string; aspectRatio: number }): n
   doc.setFont(L.font, 'bold')
   doc.setFontSize(19)
   doc.setTextColor(...INK)
-  textStart(L, L.rtl ? COMPANY_INFO.nameAr : COMPANY_INFO.name, textX, y + 9)
+  textStart(L, L.rtl ? COMPANY_NAME.ar : COMPANY_NAME.en, textX, y + 9)
 
   doc.setFont(L.font, 'normal')
   doc.setFontSize(10)
   doc.setTextColor(...INK_SOFT)
-  textStart(L, L.rtl ? COMPANY_INFO.addressAr : COMPANY_INFO.address, textX, y + 16)
-  textStart(L, COMPANY_INFO.phone, textX, y + 21.5)
+  const contactLines = [L.rtl ? company.addressAr : company.address, company.phone].filter(Boolean)
+  contactLines.forEach((line, i) => textStart(L, line, textX, y + 16 + i * 5.5))
 
   y += Math.max(logoH, 22) + 8
   doc.setDrawColor(...INK)
@@ -554,7 +554,7 @@ async function registerArabicFont(doc: JsPDFDoc): Promise<void> {
  * Builds the PDF document in memory — no browser-download side effects, so
  * it's directly testable. Returns the live jsPDF instance.
  */
-export async function buildStatementPdf(config: StatementPdfConfig): Promise<JsPDFDoc> {
+export async function buildStatementPdf(config: StatementPdfConfig, company: DocCompany): Promise<JsPDFDoc> {
   const { jsPDF } = await import('jspdf')
   const { autoTable } = await import('jspdf-autotable')
   // Dynamic-imported alongside jsPDF/autotable — the ~95KB base64 logo stays
@@ -580,7 +580,7 @@ export async function buildStatementPdf(config: StatementPdfConfig): Promise<JsP
   const margin = 18
   const L: Layout = { lang, rtl, font, doc, pageWidth, pageHeight, margin, contentWidth: pageWidth - margin * 2, contentRight: pageWidth - margin }
 
-  let y = drawHeader(L, { base64: FARAH_LOGO_PNG_BASE64, aspectRatio: FARAH_LOGO_ASPECT_RATIO })
+  let y = drawHeader(L, { base64: FARAH_LOGO_PNG_BASE64, aspectRatio: FARAH_LOGO_ASPECT_RATIO }, company)
   y = drawTitleAndPeriod(L, y, config)
   y = drawClientInfoPanel(L, y, config)
   if (config.legend?.length) y = drawLegend(L, y, config.legend)
@@ -705,13 +705,13 @@ function pdfFilenameFor(config: StatementPdfConfig): string {
  * the Web Share API / attaching to a message, with no browser-download side effect.
  */
 export async function buildStatementPdfFile(config: StatementPdfConfig): Promise<File> {
-  const doc = await buildStatementPdf(config)
+  const doc = await buildStatementPdf(config, await loadDocCompany())
   return new File([doc.output('blob')], pdfFilenameFor(config), { type: 'application/pdf' })
 }
 
 /** Builds the PDF and triggers a browser download. The only browser-dependent part. */
 export async function exportStatementPdf(config: StatementPdfConfig): Promise<void> {
-  const doc = await buildStatementPdf(config)
+  const doc = await buildStatementPdf(config, await loadDocCompany())
   const blob = doc.output('blob')
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')

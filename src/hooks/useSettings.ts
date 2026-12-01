@@ -1,15 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import type { CompanyInfo } from '../lib/companyInfo'
 
-export interface CompanyInfo {
-  name: string
-  phone: string
-  address: string
-  addressAr: string
-  taxNo: string
-  email: string
-  footer: string
-}
+export type { CompanyInfo }
 
 export function useCompanyInfo() {
   return useQuery({

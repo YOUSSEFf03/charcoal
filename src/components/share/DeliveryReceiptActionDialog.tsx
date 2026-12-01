@@ -6,6 +6,7 @@ import Modal from '../ui/Modal'
 import { DeliveryReceiptDocument } from '../receipt/DeliveryReceiptDocument'
 import { buildDeliveryReceiptData, receiptNeedsTranslation, type ReceiptBagType } from '../receipt/buildDeliveryReceiptData'
 import { useArabicTranslations } from '../../hooks/useTranslation'
+import { loadDocCompany } from '../../lib/companyInfo'
 import { clientPhoneContacts } from '../../lib/share/contacts'
 import { openPrintRoute } from '../../lib/share/printRoute'
 import { renderElementToPdfFile } from '../../lib/share/renderDocument'
@@ -42,11 +43,12 @@ function Body({ open, onClose, order, bagTypes }: DeliveryReceiptActionDialogPro
 
   const display = order.displayId ?? `#${order.id.slice(0, 8).toUpperCase()}`
 
-  const buildFile = (l: ReceiptLang) => {
+  const buildFile = async (l: ReceiptLang) => {
+    const company = await loadDocCompany()
     const data = buildDeliveryReceiptData(order, bagTypes, l, translationsRef.current)
     const suffix = l === 'bilingual' ? '' : ` (${l.toUpperCase()})`
     return renderElementToPdfFile(
-      <DeliveryReceiptDocument data={data} widthMm={210} lang={l} />,
+      <DeliveryReceiptDocument data={data} company={company} widthMm={210} lang={l} />,
       `Delivery Receipt ${data.receiptNo}${suffix}.pdf`,
       { widthPx: 794, paperWidthMm: 210 },
     )

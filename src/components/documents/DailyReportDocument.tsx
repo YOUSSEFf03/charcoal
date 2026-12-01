@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { formatUsd } from '../../lib/money'
 import { formatDate } from '../../lib/date'
-import { COMPANY_INFO } from '../../lib/companyInfo'
+import { COMPANY_NAME } from '../../lib/companyInfo'
 import { Ltr } from '../receipt/Ltr'
 import { t, type DocLabelKey } from '../../lib/i18n/docLabels'
 import { fmtDocDate, fmtDocMoney } from '../../lib/i18n/docFormat'
@@ -40,10 +40,10 @@ export function DailyReportDocument({ report, lang }: { report: DailyReport; lan
     <div className="day-report" dir={lang === 'ar' ? 'rtl' : undefined} lang={lang === 'ar' ? 'ar' : undefined}>
       <div className="day-report-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <img src={farahLogo} alt={COMPANY_INFO.name} className="day-report-logo" />
+          <img src={farahLogo} alt={COMPANY_NAME.en} className="day-report-logo" />
           <div>
             <div className="day-report-title">{L('report.title')}</div>
-            <div style={{ fontSize: '0.85em', color: '#5a5750' }}>{lang === 'ar' ? COMPANY_INFO.nameAr : COMPANY_INFO.name}</div>
+            <div style={{ fontSize: '0.85em', color: '#5a5750' }}>{COMPANY_NAME[lang]}</div>
           </div>
         </div>
         <div className="day-report-meta">

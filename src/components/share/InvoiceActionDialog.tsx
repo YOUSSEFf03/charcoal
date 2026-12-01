@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DocumentActionDialog } from './DocumentActionDialog'
 import { invoiceQuery } from './documentQueries'
 import { InvoiceDocument } from '../documents/InvoiceDocument'
+import { loadDocCompany } from '../../lib/companyInfo'
 import { clientPhoneContacts } from '../../lib/share/contacts'
 import { openPrintRoute } from '../../lib/share/printRoute'
 import { renderElementToPdfFile } from '../../lib/share/renderDocument'
@@ -36,11 +37,14 @@ function Body({ open, onClose, invoiceId, displayId }: InvoiceActionDialogProps)
 
   const buildFile = async (l: ReceiptLang) => {
     const lang = toDocLang(l)
-    const invoice = await qc.fetchQuery({ ...invoiceQuery(invoiceId), staleTime: 30_000 })
+    const [invoice, company] = await Promise.all([
+      qc.fetchQuery({ ...invoiceQuery(invoiceId), staleTime: 30_000 }),
+      loadDocCompany(),
+    ])
     return renderElementToPdfFile(
       <div style={{ padding: 24, display: 'flex', justifyContent: 'center' }}>
         <div style={{ width: '100%', maxWidth: 380 }}>
-          <InvoiceDocument invoice={invoice} lang={lang} />
+          <InvoiceDocument invoice={invoice} lang={lang} company={company} />
         </div>
       </div>,
       `Invoice ${invoice.displayId ?? invoice.id}${lang === 'ar' ? ' (AR)' : ''}.pdf`,
