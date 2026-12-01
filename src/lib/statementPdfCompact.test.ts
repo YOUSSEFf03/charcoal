@@ -47,7 +47,7 @@ describe('compact statement', () => {
   })
 
   it('stretches the rows a little so a nearly full page ends full', async () => {
-    const doc = await buildCompactStatementPdf(config(48), company)
+    const doc = await buildCompactStatementPdf(config(38), company)
     expect(doc.getNumberOfPages()).toBe(1)
     expect(finalY(doc)).toBeGreaterThan(260)
   })

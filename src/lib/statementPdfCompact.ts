@@ -28,12 +28,12 @@ const WIDTHS: Record<Exclude<ColKey, 'desc'>, number> = { ref: 17, date: 17.5, d
 const WIDTHS_AR: typeof WIDTHS = { ref: 19, date: 21, debit: 22, credit: 22, balance: 25 }
 const PAD_X = 1.2
 /**
- * Row padding range (mm): 4-5mm rows. The largest one that doesn't need another
+ * Row padding range (mm): 4-7mm rows (the normal statement uses about 10mm). The largest one that doesn't need another
  * sheet is used, so the last page fills up instead of ending early.
  */
 const PAD_MIN = 0.4
 const PAD_STEP = 0.04
-const PAD_STEPS = 15
+const PAD_STEPS = 40
 
 export async function buildCompactStatementPdf(config: StatementPdfConfig, company: DocCompany): Promise<JsPDFDoc> {
   let best = await build(config, company, PAD_MIN)
