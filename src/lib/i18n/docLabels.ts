@@ -65,6 +65,7 @@ const DOC_LABELS_EN = {
   'invoice.paid': 'PAID',
   'invoice.balanceDue': 'BALANCE DUE',
   'invoice.clientSignature': 'Client signature',
+  'invoice.companySignature': 'Farah Charcoal signature',
   'invoice.kgUnit': 'kg',
   'invoice.notFound': 'Invoice not found',
   'invoice.loadFailed': 'Failed to load invoice',
@@ -322,6 +323,7 @@ const DOC_LABELS_AR: Record<DocLabelKey, string> = {
   'invoice.paid': 'المدفوع',
   'invoice.balanceDue': 'الرصيد المستحق',
   'invoice.clientSignature': 'توقيع العميل',
+  'invoice.companySignature': 'توقيع فرح للفحم',
   'invoice.kgUnit': 'كغ', // (existing, UNIT_LABEL_AR.KG)
   'invoice.notFound': 'الفاتورة غير موجودة',
   'invoice.loadFailed': 'تعذّر تحميل الفاتورة',

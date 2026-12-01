@@ -5,6 +5,7 @@ import { COMPANY_NAME, type DocCompany } from '../../lib/companyInfo'
 import { invoiceLineView, invoiceStatusKey } from '../../lib/invoiceView'
 import { primaryPhoneForDisplay } from '../../lib/phoneDisplay'
 import type { InvoiceDetail } from '../../lib/types'
+import { CompanySignature } from '../receipt/CompanySignature'
 import { Ltr } from '../receipt/Ltr'
 
 /**
@@ -61,6 +62,10 @@ export function InvoiceDocument({ invoice, lang, company }: { invoice: InvoiceDe
           silently disagree on what's still owed. */}
       <div className="receipt-row" style={{ color: Number(invoice.balanceDue) > 0 ? 'var(--red)' : 'var(--accent)', fontWeight: 700 }}>
         <span>{t(lang, 'invoice.balanceDue')}</span><span>{money(invoice.balanceDue)}</span>
+      </div>
+      <div className="receipt-sig">
+        <CompanySignature className="receipt-sig-img" />
+        <div className="receipt-sig-line receipt-sig-company">{t(lang, 'invoice.companySignature')}</div>
       </div>
       <div className="receipt-sig">
         <div className="receipt-sig-line">{t(lang, 'invoice.clientSignature')}</div>
@@ -136,6 +141,10 @@ function InvoiceDocumentAr({ invoice, company }: { invoice: InvoiceDetail; compa
         {t(lang, `invoice.status.${status}`)}
       </div>
 
+      <div className="receipt-sig">
+        <CompanySignature className="receipt-sig-img" />
+        <div className="receipt-sig-line receipt-sig-company">{t(lang, 'invoice.companySignature')}</div>
+      </div>
       <div className="receipt-sig">
         <div className="receipt-sig-line">{t(lang, 'invoice.clientSignature')}</div>
       </div>

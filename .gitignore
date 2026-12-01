@@ -39,3 +39,6 @@ npm-debug.log*
 deployment/.deploy-config
 deployment/backups/
 deployment-backup-*/
+
+# Company signature image: kept on the server only (this repo is public)
+public/company-signature.png

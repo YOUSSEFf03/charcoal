@@ -4,6 +4,7 @@ import { t, type DocLabelKey } from '../../lib/i18n/docLabels'
 import type { ReceiptLang } from '../../lib/i18n/docLang'
 import type { DocCompany } from '../../lib/companyInfo'
 import { pickName, unitLabel } from '../../lib/i18n/docFormat'
+import { CompanySignature } from './CompanySignature'
 
 /** Physical paper widths this document supports — see index.css's `.dr-page[data-w]` rules. */
 export const RECEIPT_WIDTHS_MM = [80, 150, 180, 210] as const
@@ -204,7 +205,7 @@ export function DeliveryReceiptDocument({
             {lang === 'en' && en('common.signature')}
             {isAr && ar('common.signature')}
           </div>
-          <div className="dr-sig-line" />
+          <div className="dr-sig-line"><CompanySignature className="dr-sig-img" /></div>
         </div>
         <div className="dr-sig-total">
           <div className="dr-totals-label"><Bi lang={lang} en={<>{en('receipt.totalAmount')} ({data.currency})</>} ar={<>{ar('receipt.totalAmount')} ({ltr(data.currency)})</>} /></div>

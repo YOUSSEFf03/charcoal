@@ -834,6 +834,8 @@ tr.entry-clickable:hover td { background: var(--surface2); }
 .receipt-row.paid  { color: var(--accent); font-weight: 600; }
 .receipt-sig   { margin-top: 16px; font-size: 11px; color: var(--text3); }
 .receipt-sig-line { border-top: 1px solid var(--text3); margin-top: 20px; padding-top: 3px; }
+.receipt-sig-img { display: block; height: 62px; width: auto; max-width: none; margin-inline-start: 10px; margin-bottom: -6px; }
+.receipt-sig-img + .receipt-sig-company { margin-top: 0; }
 .receipt[dir="rtl"] { font-family: 'Noto Sans Arabic', 'IBM Plex Mono', monospace; }
 /* Arabic invoice (InvoiceDocument → InvoiceDocumentAr): larger text and more
    line height, since Arabic glyphs are hard to read at the 11px receipt size. */
@@ -2579,7 +2581,9 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
 
 .dr-sig-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5em; margin-top: 1.6em; }
 .dr-sig-block { flex: 1 1 55%; }
-.dr-sig-line { border-top: 1px solid #1a1a1a; width: 70%; margin-top: 2.2em; }
+.dr-sig-line { border-top: 1px solid #1a1a1a; width: 70%; margin-top: 5.4em; position: relative; }
+/* Our signature, sitting on the line. Absolute so a missing image shifts nothing. */
+.dr-sig-img { position: absolute; bottom: -0.6em; inset-inline-start: 1em; height: 5.6em; width: auto; max-width: none; }
 .dr-sig-total { text-align: end; }
 .dr-page[data-compact] .dr-sig-row { flex-direction: column; align-items: stretch; gap: 1em; }
 .dr-page[data-compact] .dr-sig-total { text-align: start; }
