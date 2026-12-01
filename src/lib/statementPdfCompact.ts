@@ -182,7 +182,7 @@ async function build(config: StatementPdfConfig, company: DocCompany, padY: numb
       },
     }))),
   ]
-  const closing = t(lang, 'statement.closingBalance') + (supplier ? '' : ` (${t(lang, statusKey(config.closingBalance))})`)
+  const closing = t(lang, 'statement.closingBalance') + (supplier ? '' : ` - ${t(lang, statusKey(config.closingBalance))}`)
   const closingRow = wideRow(closing, money(config.periodDebitTotal), money(config.periodCreditTotal), config.closingBalance, PANEL, fontSize + 0.7)
   const numeric = (key: ColKey) => key === 'debit' || key === 'credit' || key === 'balance'
 
