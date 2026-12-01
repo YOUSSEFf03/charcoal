@@ -171,21 +171,33 @@ describe('SupplierDetail — back navigation (P0 fix: detail view had no way bac
   })
 })
 
+/** Last 20 days including today — computed here independently of the app's helper. */
+function last20() {
+  const n = new Date()
+  return { dateFrom: toDateOnlyString(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 19)), dateTo: toDateOnlyString(n) }
+}
+
 describe('SupplierDetail — Statement of account: date filtering', () => {
-  it('defaults to the CURRENT calendar month, not "All time" or unbounded', async () => {
+  it('opens on the last 20 days, listed and selected first', async () => {
     await openStatementView()
-    const now = new Date()
-    await waitFor(() => {
-      expect(mockUseSupplierLedger).toHaveBeenCalledWith('sup-1', {
-        dateFrom: toDateOnlyString(new Date(now.getFullYear(), now.getMonth(), 1)),
-        dateTo:   toDateOnlyString(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
-      })
-    })
+    expect(mockUseSupplierLedger).toHaveBeenLastCalledWith('sup-1', last20())
+    const first = screen.getByText('Last 20 days')
+    expect(first.className).toMatch(/sel/)
+    expect(first.parentElement!.firstElementChild).toBe(first)
+  })
+
+  it('reopening the statement goes back to the last 20 days', async () => {
+    const { user } = await openStatementView()
+    await user.click(screen.getByText('All time'))
+    await user.click(screen.getByText('Back to supplier'))
+    await user.click(screen.getByText('Statement of account'))
+    expect(mockUseSupplierLedger).toHaveBeenLastCalledWith('sup-1', last20())
   })
 
   it('Previous/Next month move the requested range by one calendar month', async () => {
     const { user } = await openStatementView()
     const now = new Date()
+    await user.click(screen.getByText('Month'))
 
     await user.click(screen.getByTitle('Previous month'))
     await waitFor(() => {

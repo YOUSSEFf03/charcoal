@@ -12,7 +12,7 @@ import { usePayments, usePayment, useCreatePayment } from '../hooks/usePayments'
 import { useCashReceivers } from '../hooks/useUsers'
 import { useRate } from '../context/RateContext'
 import { roundDp, formatUsd } from '../lib/money'
-import { formatDate, formatDateTime, toDateOnlyString } from '../lib/date'
+import { formatDate, formatDateTime, lastDaysRange, STATEMENT_RECENT_DAYS, toDateOnlyString } from '../lib/date'
 import { exportExcel, type ExcelColumn } from '../lib/excelExport'
 import type { StatementPdfConfig } from '../lib/statementPdf'
 import { parseStatementDescription } from '../lib/statementDescription'
@@ -54,13 +54,9 @@ interface ClientVM {
 }
 
 type View = 'detail' | 'orders' | 'invoices' | 'warehouse' | 'statement' | 'payments'
-// Statement of Account presentation (monthly-statement unification, 2026-09-07):
-// the PRIMARY view is always a single calendar month, navigated with ← / → —
-// same convention as Employees.tsx's Statement of Account and Expenses.tsx's
-// month selector. "All time" and "Custom" (preserving the free-text From/To
-// range this tab used to default to) remain available as de-emphasized,
-// explicit opt-ins — never the default.
-type StatementMode = 'month' | 'all-time' | 'custom'
+// Statement of Account: opens on the last 20 days (2026-12-01). Month (navigated
+// with ← / →), All time and Custom (free From/To) are opt-ins.
+type StatementMode = 'last20' | 'month' | 'all-time' | 'custom'
 
 const CHARCOAL_TYPES = ['BBQ Hardwood · A', 'BBQ Hardwood · B', 'Shisha · A', 'Shisha · B', 'Restaurant Grade · A']
 
@@ -196,11 +192,11 @@ export default function ClientDetail() {
   // scalability audit, 2026-09-07.
   const ledgerQ = useClientLedger(cid)
 
-  // Statement of Account TAB — month-based by default (statement of account
+  // Statement of Account TAB — last 20 days by default (statement of account
   // presentation, monthly-statement unification 2026-09-07). "All time" and
   // "Custom" (preserving the free-text From/To range this tab used to
   // default to) remain available as de-emphasized, explicit opt-ins.
-  const [statementMode, setStatementMode] = useState<StatementMode>('month')
+  const [statementMode, setStatementMode] = useState<StatementMode>('last20')
   const [statementMonth, setStatementMonth] = useState(() => {
     const d = new Date()
     return new Date(d.getFullYear(), d.getMonth(), 1)
@@ -210,6 +206,10 @@ export default function ClientDetail() {
   const statementMonthYear  = statementMonth.getFullYear()
   const statementMonthIdx   = statementMonth.getMonth()
   const statementMonthLabel = statementMonth.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+  function openStatement() {
+    setStatementMode('last20')
+    setView('statement')
+  }
   function goToPrevStatementMonth() {
     setStatementMode('month')
     setStatementMonth(d => new Date(d.getFullYear(), d.getMonth() - 1, 1))
@@ -219,6 +219,7 @@ export default function ClientDetail() {
     setStatementMonth(d => new Date(d.getFullYear(), d.getMonth() + 1, 1))
   }
   const { dateFrom: stmtDateFrom, dateTo: stmtDateTo } =
+    statementMode === 'last20'   ? lastDaysRange(STATEMENT_RECENT_DAYS) :
     statementMode === 'all-time' ? { dateFrom: undefined, dateTo: undefined } :
     statementMode === 'custom'   ? { dateFrom: stmtCustomFrom || undefined, dateTo: stmtCustomTo || undefined } :
     {
@@ -826,7 +827,7 @@ export default function ClientDetail() {
         phone: primaryPhone,
         currency: client.currency,
       },
-      // The selected statement period — current month by default, or the
+      // The selected statement period — last 20 days by default, or the
       // full range when "All time"/"Custom" is chosen (falls back to the
       // actual first/last row date so the PDF never shows a bare "—" for a
       // statement that plainly does cover real dates).
@@ -1114,7 +1115,8 @@ export default function ClientDetail() {
   const stmtOpening = parseFloat(stmtLedgerQ.data?.openingBalance ?? '0')
   const stmtClosing = parseFloat(stmtLedgerQ.data?.balance ?? String(stmtOpening))
   const stmtOpeningDate = statementMode === 'month' ? fmtDate(stmtDateFrom) : (stmtDateFrom ? fmtDate(stmtDateFrom) : '')
-  const stmtPeriod = statementMode === 'all-time' ? 'All time'
+  const stmtPeriod = statementMode === 'last20' ? `${fmtDate(stmtDateFrom)} — ${fmtDate(stmtDateTo)}`
+    : statementMode === 'all-time' ? 'All time'
     : statementMode === 'custom' ? (stmtDateFrom || stmtDateTo ? `${stmtDateFrom ? fmtDate(stmtDateFrom) : 'start'} — ${stmtDateTo ? fmtDate(stmtDateTo) : 'today'}` : 'Custom range')
     : statementMonthLabel
   // Table-display-only sort — stmtFiltered itself must stay chronological
@@ -1233,7 +1235,7 @@ export default function ClientDetail() {
             {/* RECORDS */}
             <div className="sec-label">Records</div>
             <div className="action-bar">
-              <button className="action-card" onClick={() => setView('statement')}>
+              <button className="action-card" onClick={openStatement}>
                 <div className="action-ic amber"><i className="ti ti-table" /></div>
                 <div className="action-tx"><span className="t">Statement of account</span><span className="s">debit · credit · balance</span></div>
                 <i className="ti ti-chevron-right chev" />
@@ -1664,6 +1666,9 @@ export default function ClientDetail() {
                     </button>
                   </>
                 )}
+                {statementMode === 'last20' && (
+                  <div style={{ fontWeight: 600, fontSize: 14, fontFamily: "'IBM Plex Mono', monospace" }}>{stmtPeriod}</div>
+                )}
                 {statementMode === 'all-time' && (
                   <div style={{ fontWeight: 600, fontSize: 14, fontFamily: "'IBM Plex Mono', monospace" }}>All time</div>
                 )}
@@ -1677,7 +1682,7 @@ export default function ClientDetail() {
                 )}
               </div>
               <div className="seg">
-                {([['month', 'Month'], ['all-time', 'All time'], ['custom', 'Custom']] as const).map(([k, lbl]) => (
+                {([['last20', 'Last 20 days'], ['month', 'Month'], ['all-time', 'All time'], ['custom', 'Custom']] as const).map(([k, lbl]) => (
                   <div key={k} className={`seg-opt ${statementMode === k ? 'sel' : ''}`} onClick={() => setStatementMode(k)}>{lbl}</div>
                 ))}
               </div>

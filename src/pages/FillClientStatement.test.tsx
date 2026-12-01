@@ -77,14 +77,19 @@ function toDateOnlyString(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** Last 20 days including today — computed here independently of the app's helper. */
+function last20() {
+  const n = new Date()
+  return { dateFrom: toDateOnlyString(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 19)), dateTo: toDateOnlyString(n) }
+}
+
 describe('FillClientStatement', () => {
-  it('defaults to the CURRENT calendar month, not "All time"', () => {
+  it('opens on the last 20 days, listed and selected first', () => {
     renderAt('fc-1')
-    const now = new Date()
-    expect(mockUseClientLedger).toHaveBeenCalledWith('fc-1', {
-      dateFrom: toDateOnlyString(new Date(now.getFullYear(), now.getMonth(), 1)),
-      dateTo:   toDateOnlyString(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
-    })
+    expect(mockUseClientLedger).toHaveBeenLastCalledWith('fc-1', last20())
+    const first = screen.getByText('Last 20 days')
+    expect(first.className).toMatch(/sel/)
+    expect(first.parentElement!.firstElementChild).toBe(first)
   })
 
   it('renders the backend-computed opening/closing balance and totals — no client-side recompute', () => {
@@ -97,6 +102,7 @@ describe('FillClientStatement', () => {
     const user = userEvent.setup({ delay: null })
     renderAt('fc-1')
     const now = new Date()
+    await user.click(screen.getByText('Month'))
 
     await user.click(screen.getByTitle('Previous month'))
     let lastCall = mockUseClientLedger.mock.calls[mockUseClientLedger.mock.calls.length - 1]

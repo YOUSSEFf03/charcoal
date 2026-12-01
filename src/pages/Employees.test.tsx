@@ -149,6 +149,18 @@ async function openAhmad(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByText('Ahmad'))
 }
 
+/** Last 20 days including today — computed here independently of the app's helper. */
+function last20() {
+  const n = new Date()
+  return { dateFrom: ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 19)), dateTo: ymd(n) }
+}
+
+/** Opens Ahmad and switches his statement to the monthly view. */
+async function openAhmadMonth(user: ReturnType<typeof userEvent.setup>) {
+  await openAhmad(user)
+  await user.click(screen.getByText('Month'))
+}
+
 describe('Employee Detail — Statement of Account', () => {
   it('CASE 1 — shows earned, paid, and running balance for existing earnings and payments', async () => {
     const user = userEvent.setup()
@@ -209,7 +221,7 @@ describe('Employee Detail — Statement of Account', () => {
     expect(screen.getAllByText('-$150.00').length).toBeGreaterThan(0)
   })
 
-  it('CASE 5 — the default (current-month) view shows a real (non-zero) opening balance row, never a fake $0 start', async () => {
+  it('CASE 5 — the default view shows a real (non-zero) opening balance row, never a fake $0 start', async () => {
     mockUseWorkerStatement.mockReturnValue({
       data: { workerId: 'w1', openingBalance: '50.00', entries: makeStatement().entries, balance: '50.00' },
       isLoading: false, isError: false,
@@ -223,18 +235,28 @@ describe('Employee Detail — Statement of Account', () => {
     expect(screen.getAllByText('$50.00').length).toBeGreaterThanOrEqual(2)
   })
 
-  it('"View all time" hides the opening-balance ROW in the ledger table (the always-shown summary card is a separate element) and returns via "Return to monthly view"', async () => {
+  it('"All time" hides the opening-balance ROW in the ledger table (the always-shown summary card is a separate element); "Month" brings it back', async () => {
     const user = userEvent.setup()
     await openAhmad(user)
-    expect(within(screen.getByRole('table')).getByText('Opening balance')).toBeInTheDocument() // present by default (month mode)
+    expect(within(screen.getByRole('table')).getByText('Opening balance')).toBeInTheDocument()
 
-    await user.click(screen.getByText('View all time'))
+    await user.click(screen.getByText('All time'))
     expect(within(screen.getByRole('table')).queryByText('Opening balance')).not.toBeInTheDocument()
     expect(mockUseWorkerStatement).toHaveBeenLastCalledWith('w1', { dateFrom: undefined, dateTo: undefined })
 
-    await user.click(screen.getByText('Return to monthly view'))
+    await user.click(screen.getByText('Month'))
     expect(within(screen.getByRole('table')).getByText('Opening balance')).toBeInTheDocument()
     expect(mockUseWorkerStatement).toHaveBeenLastCalledWith('w1', monthRange(0))
+  })
+
+  it('"Custom" sends the chosen From/To dates', async () => {
+    const user = userEvent.setup()
+    await openAhmad(user)
+    await user.click(screen.getByText('Custom'))
+    const [from, to] = Array.from(document.querySelectorAll('.filter-dates input[type="date"]')) as HTMLInputElement[]
+    await user.type(from, '2026-01-01')
+    await user.type(to, '2026-01-31')
+    expect(mockUseWorkerStatement).toHaveBeenLastCalledWith('w1', { dateFrom: '2026-01-01', dateTo: '2026-01-31' })
   })
 
   it('CASE 13 — an earning row never has a paid amount, and a payment row never has an earned amount', async () => {
@@ -255,7 +277,7 @@ describe('Employee Detail — Statement of Account', () => {
   it('no transactions this month: shows an honest empty state naming the month, never a generic message', async () => {
     mockUseWorkerStatement.mockReturnValue({ data: makeStatement({ entries: [], balance: '0.00' }), isLoading: false, isError: false })
     const user = userEvent.setup()
-    await openAhmad(user)
+    await openAhmadMonth(user)
     const monthLabel = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
     expect(screen.getByText(new RegExp(`No earnings or payments in ${monthLabel}`))).toBeInTheDocument()
   })
@@ -264,24 +286,26 @@ describe('Employee Detail — Statement of Account', () => {
     mockUseWorkerStatement.mockReturnValue({ data: makeStatement({ entries: [], balance: '0.00' }), isLoading: false, isError: false })
     const user = userEvent.setup()
     await openAhmad(user)
-    await user.click(screen.getByText('View all time'))
+    await user.click(screen.getByText('All time'))
     expect(screen.getByText(/No earnings or payments recorded yet/)).toBeInTheDocument()
   })
 })
 
 describe('Employee Detail — month-based Statement of Account (business requirement, 2026-09-06)', () => {
-  it('CASE 1 — defaults to the CURRENT month, never "All time"', async () => {
+  it('CASE 1 — opens on the last 20 days, listed and selected first', async () => {
     const user = userEvent.setup()
     await openAhmad(user)
 
-    const monthLabel = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-    expect(screen.getAllByText(monthLabel).length).toBeGreaterThan(0)
-    expect(mockUseWorkerStatement).toHaveBeenCalledWith('w1', monthRange(0))
+    expect(mockUseWorkerStatement).toHaveBeenLastCalledWith('w1', last20())
+    const first = screen.getByText('Last 20 days')
+    expect(first.className).toMatch(/sel/)
+    expect(first.parentElement!.firstElementChild).toBe(first)
+    expect(screen.getByText('Earned (last 20 days)')).toBeInTheDocument()
   })
 
   it('CASE 2 — clicking "Previous month" reloads the statement for the previous calendar month', async () => {
     const user = userEvent.setup()
-    await openAhmad(user)
+    await openAhmadMonth(user)
     mockUseWorkerStatement.mockClear()
 
     await user.click(screen.getByTitle('Previous month'))
@@ -291,7 +315,7 @@ describe('Employee Detail — month-based Statement of Account (business require
 
   it('CASE 3 — navigating back then forward returns to the current month\'s statement', async () => {
     const user = userEvent.setup()
-    await openAhmad(user)
+    await openAhmadMonth(user)
 
     await user.click(screen.getByTitle('Previous month'))
     await user.click(screen.getByTitle('Previous month'))
@@ -307,7 +331,7 @@ describe('Employee Detail — month-based Statement of Account (business require
       isLoading: false, isError: false,
     })
     const user = userEvent.setup()
-    await openAhmad(user)
+    await openAhmadMonth(user)
     await user.click(screen.getByTitle('Next month')) // e.g. Sep → Oct, no transactions yet
 
     expect(screen.getAllByText('$60.00').length).toBeGreaterThanOrEqual(2) // opening row + closing summary cell
@@ -315,7 +339,7 @@ describe('Employee Detail — month-based Statement of Account (business require
 
   it('CASE 6/7 — monthly earned/paid totals reflect only the SELECTED month\'s entries', async () => {
     const user = userEvent.setup()
-    await openAhmad(user)
+    await openAhmadMonth(user)
 
     // makeStatement(): 20 + 12 + 10 earned = 42.00; 30.00 paid.
     const summary = screen.getByText('Earned this month').parentElement!
@@ -326,7 +350,7 @@ describe('Employee Detail — month-based Statement of Account (business require
 
   it('the top-level lifetime totals (Outstanding balance / Total earned / Total paid) never change when navigating statement months', async () => {
     const user = userEvent.setup()
-    await openAhmad(user)
+    await openAhmadMonth(user)
     // Ahmad fixture: totalOwed 32.00, totalEarned 62.00, totalPaid 30.00 (all-time).
     const lifetimeSummary = () => document.querySelector('.earn-breakdown') as HTMLElement
     expect(within(lifetimeSummary()).getByText('$32.00')).toBeInTheDocument()
@@ -340,7 +364,7 @@ describe('Employee Detail — month-based Statement of Account (business require
 
   it('CASE 9 — "Daily wage" always logs TODAY\'S real date, even while viewing a previous month', async () => {
     const user = userEvent.setup()
-    await openAhmad(user)
+    await openAhmadMonth(user)
     await user.click(screen.getByTitle('Previous month')) // now viewing last month
 
     await user.click(screen.getAllByText('Daily wage')[0])
@@ -601,7 +625,7 @@ describe('Employee Profile — Performance Analytics', () => {
     expect(lastCall[1].dateTo).toBe(monthRange(-1).dateTo)
     // The Statement's own period query must be untouched by this click.
     const statementCalls = mockUseWorkerStatement.mock.calls
-    expect(statementCalls[statementCalls.length - 1][1]).toEqual(monthRange(0))
+    expect(statementCalls[statementCalls.length - 1][1]).toEqual(last20())
   })
 
   it('"View all-time performance" requests an unbounded range and switching back restores the current month', async () => {

@@ -26,6 +26,21 @@ export function currentMonthToDateRange(): { dateFrom: string; dateTo: string } 
 }
 
 /**
+ * The last `days` calendar days, local time, INCLUDING today, both bounds as
+ * "YYYY-MM-DD" (20 days on 1 Dec = 12 Nov through 1 Dec).
+ */
+export function lastDaysRange(days: number): { dateFrom: string; dateTo: string } {
+  const now = new Date()
+  return {
+    dateFrom: toDateOnlyString(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1))),
+    dateTo: toDateOnlyString(now),
+  }
+}
+
+/** Statement of Account default period (client, supplier, fill client, employee). */
+export const STATEMENT_RECENT_DAYS = 20
+
+/**
  * Current calendar week, local time — "most recent Sunday" through "today",
  * both as "YYYY-MM-DD". Sunday-start matches the existing week convention
  * already used for the "This week" KPI on WarehouseSales.tsx

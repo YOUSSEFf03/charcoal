@@ -4,18 +4,14 @@ import Topbar from '../components/layout/Topbar'
 import { useClient } from '../hooks/useClients'
 import { useClientLedger } from '../hooks/useReports'
 import { formatUsd } from '../lib/money'
-import { formatDate, formatDateTime, toDateOnlyString } from '../lib/date'
+import { formatDate, formatDateTime, lastDaysRange, STATEMENT_RECENT_DAYS, toDateOnlyString } from '../lib/date'
 import type { StatementPdfConfig } from '../lib/statementPdf'
 import { StatementActionDialog } from '../components/share/StatementActionDialog'
 import { clientPhoneContacts } from '../lib/share/contacts'
 
-// Statement of Account presentation (monthly-statement unification,
-// 2026-09-07): the PRIMARY view is always a single calendar month, navigated
-// with ← / → — same convention as Employees.tsx's Statement of Account and
-// ClientDetail.tsx's Client Statement tab. "All time" and "Custom" (the
-// free-text range this page used to default to) remain available as
-// de-emphasized, explicit opt-ins — never the default.
-type StatementMode = 'month' | 'all-time' | 'custom'
+// Statement of Account: opens on the last 20 days (2026-12-01). Month (navigated
+// with ← / →), All time and Custom (free From/To) are opt-ins.
+type StatementMode = 'last20' | 'month' | 'all-time' | 'custom'
 
 /**
  * Fill Client Statement of Account — dedicated full-page route.
@@ -34,7 +30,7 @@ export default function FillClientStatement() {
   // Print PDF opens one dialog (language + action + contact); nothing is remembered between opens.
   const [dialogOpen, setDialogOpen] = useState(false)
 
-  const [statementMode, setStatementMode] = useState<StatementMode>('month')
+  const [statementMode, setStatementMode] = useState<StatementMode>('last20')
   const [statementMonth, setStatementMonth] = useState(() => {
     const d = new Date()
     return new Date(d.getFullYear(), d.getMonth(), 1)
@@ -55,6 +51,7 @@ export default function FillClientStatement() {
   }
 
   const { dateFrom, dateTo } =
+    statementMode === 'last20'   ? lastDaysRange(STATEMENT_RECENT_DAYS) :
     statementMode === 'all-time' ? { dateFrom: undefined, dateTo: undefined } :
     statementMode === 'custom'   ? { dateFrom: customFrom || undefined, dateTo: customTo || undefined } :
     {
@@ -75,7 +72,8 @@ export default function FillClientStatement() {
   const closingBalance = parseFloat(ledgerQ.data?.balance ?? String(openingBalance))
 
   const clientName = client?.name ?? '—'
-  const periodLabel = statementMode === 'all-time' ? 'All time'
+  const periodLabel = statementMode === 'last20' ? `${formatDate(dateFrom, { day: '2-digit' })} — ${formatDate(dateTo, { day: '2-digit' })}`
+    : statementMode === 'all-time' ? 'All time'
     : statementMode === 'custom' ? (dateFrom || dateTo ? `${dateFrom ? formatDate(dateFrom, { day: '2-digit' }) : 'start'} — ${dateTo ? formatDate(dateTo, { day: '2-digit' }) : 'today'}` : 'Custom range')
     : statementMonthLabel
 
@@ -155,6 +153,9 @@ export default function FillClientStatement() {
                 </button>
               </>
             )}
+            {statementMode === 'last20' && (
+              <div style={{ fontWeight: 600, fontSize: 14, fontFamily: "'IBM Plex Mono', monospace" }}>{periodLabel}</div>
+            )}
             {statementMode === 'all-time' && (
               <div style={{ fontWeight: 600, fontSize: 14, fontFamily: "'IBM Plex Mono', monospace" }}>All time</div>
             )}
@@ -166,7 +167,7 @@ export default function FillClientStatement() {
             )}
           </div>
           <div className="seg">
-            {([['month', 'Month'], ['all-time', 'All time'], ['custom', 'Custom']] as const).map(([k, lbl]) => (
+            {([['last20', 'Last 20 days'], ['month', 'Month'], ['all-time', 'All time'], ['custom', 'Custom']] as const).map(([k, lbl]) => (
               <div key={k} className={`seg-opt ${statementMode === k ? 'sel' : ''}`} onClick={() => setStatementMode(k)}>{lbl}</div>
             ))}
           </div>

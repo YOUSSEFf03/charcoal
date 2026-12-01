@@ -687,7 +687,13 @@ function toDateOnlyString(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-describe('ClientDetail — Client Statement: monthly default and navigation', () => {
+/** Last 20 days including today — computed here independently of the app's helper. */
+function last20() {
+  const n = new Date()
+  return { dateFrom: toDateOnlyString(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 19)), dateTo: toDateOnlyString(n) }
+}
+
+describe('ClientDetail — Client Statement: default period and navigation', () => {
   async function openStatement(user: ReturnType<typeof userEvent.setup>) {
     renderAt('client-1')
     await user.click(screen.getByRole('button', { name: /Statement of account/ }))
@@ -701,23 +707,31 @@ describe('ClientDetail — Client Statement: monthly default and navigation', ()
     return twoArgCalls[twoArgCalls.length - 1]
   }
 
-  it('CASE 1 — defaults to the current calendar month, not "All time"', async () => {
+  it('CASE 1 — opens on the last 20 days, listed and selected first', async () => {
     const user = userEvent.setup()
     await openStatement(user)
 
-    const now = new Date()
-    const expectedFrom = toDateOnlyString(new Date(now.getFullYear(), now.getMonth(), 1))
-    const expectedTo   = toDateOnlyString(new Date(now.getFullYear(), now.getMonth() + 1, 0))
+    expect(lastStatementCall()).toEqual(['client-1', last20()])
+    const first = screen.getByText('Last 20 days')
+    expect(first.className).toMatch(/sel/)
+    expect(first.parentElement!.firstElementChild).toBe(first)
+  })
 
-    const call = lastStatementCall()
-    expect(call[0]).toBe('client-1')
-    expect(call[1]).toEqual({ dateFrom: expectedFrom, dateTo: expectedTo })
-    expect(screen.getByText('Month').className).toMatch(/sel/)
+  it('reopening the statement goes back to the last 20 days', async () => {
+    const user = userEvent.setup()
+    await openStatement(user)
+    await user.click(screen.getByText('All time'))
+    await user.click(screen.getByText('Back to client'))
+    await user.click(screen.getByRole('button', { name: /Statement of account/ }))
+
+    expect(lastStatementCall()[1]).toEqual(last20())
+    expect(screen.getByText('Last 20 days').className).toMatch(/sel/)
   })
 
   it('CASE 2/3 — Previous/Next month move the requested range by one calendar month', async () => {
     const user = userEvent.setup()
     await openStatement(user)
+    await user.click(screen.getByText('Month'))
 
     const now = new Date()
     await user.click(screen.getByTitle('Previous month'))

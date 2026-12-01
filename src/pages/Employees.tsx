@@ -15,19 +15,15 @@ import {
 } from '../hooks/useWorkers'
 import { useBagTypes } from '../hooks/useBagTypes'
 import { useToast } from '../context/ToastContext'
-import { toDateOnlyString, formatDate, formatDateTime } from '../lib/date'
+import { toDateOnlyString, lastDaysRange, STATEMENT_RECENT_DAYS, formatDate, formatDateTime } from '../lib/date'
 import { formatUsd } from '../lib/money'
 import { CATEGORY_LABEL, CATEGORY_OPTIONS, METHOD_LABEL, PAYMENT_METHODS, employeeRoleLabel } from '../lib/workerLabels'
 import type { Worker, WorkerCostCategory, PaymentMethod, WorkerStatementEntry, WorkerRate } from '../types/api'
 
 type View = 'list' | 'worker'
-// Statement of Account presentation (month-based audit, 2026-09-06): the
-// PRIMARY view is always a single calendar month, navigated with ← / →
-// (same convention as Expenses.tsx's month selector) — never "All time" by
-// default. "All time" remains available as a de-emphasized, explicit opt-in
-// (there was never a "Custom range" input in this page to preserve — only
-// the old 'All time'/'This month'/'Last month' <select>, now replaced).
-type StatementMode = 'month' | 'all-time'
+// Statement of Account: opens on the last 20 days (2026-12-01). Month (navigated
+// with ← / →, same convention as Expenses.tsx), All time and Custom are opt-ins.
+type StatementMode = 'last20' | 'month' | 'all-time' | 'custom'
 // Employee Profile + Performance Analytics (2026-09-07) — the Performance
 // section (bag-type breakdown, daily performance, packing history, daily
 // wages, period payments) has its OWN month selector, independent of the
@@ -93,14 +89,14 @@ export default function Employees() {
 
   const logDailyWage = useLogDailyWage()
 
-  // Statement of Account presentation — defaults to the CURRENT calendar
-  // month (business requirement, 2026-09-06). "All time" is an explicit,
-  // de-emphasized opt-in only — never the default/primary view.
-  const [statementMode, setStatementMode] = useState<StatementMode>('month')
+  // Statement of Account — always opens on the last 20 days.
+  const [statementMode, setStatementMode] = useState<StatementMode>('last20')
   const [statementMonth, setStatementMonth] = useState(() => {
     const d = new Date()
     return new Date(d.getFullYear(), d.getMonth(), 1)
   })
+  const [stmtCustomFrom, setStmtCustomFrom] = useState('')
+  const [stmtCustomTo, setStmtCustomTo] = useState('')
   const statementMonthYear  = statementMonth.getFullYear()
   const statementMonthIdx   = statementMonth.getMonth()
   const statementMonthLabel = statementMonth.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
@@ -114,12 +110,22 @@ export default function Employees() {
     setStatementMonth(d => new Date(d.getFullYear(), d.getMonth() + 1, 1))
   }
 
-  const { dateFrom, dateTo } = statementMode === 'all-time'
-    ? { dateFrom: undefined, dateTo: undefined }
-    : {
-        dateFrom: toDateOnlyString(new Date(statementMonthYear, statementMonthIdx, 1)),
-        dateTo:   toDateOnlyString(new Date(statementMonthYear, statementMonthIdx + 1, 0)),
-      }
+  const { dateFrom, dateTo } =
+    statementMode === 'last20'   ? lastDaysRange(STATEMENT_RECENT_DAYS) :
+    statementMode === 'all-time' ? { dateFrom: undefined, dateTo: undefined } :
+    statementMode === 'custom'   ? { dateFrom: stmtCustomFrom || undefined, dateTo: stmtCustomTo || undefined } :
+    {
+      dateFrom: toDateOnlyString(new Date(statementMonthYear, statementMonthIdx, 1)),
+      dateTo:   toDateOnlyString(new Date(statementMonthYear, statementMonthIdx + 1, 0)),
+    }
+  const statementTotalsLabel =
+    statementMode === 'last20' ? '(last 20 days)' :
+    statementMode === 'all-time' ? '(all time)' :
+    statementMode === 'custom' ? '(selected dates)' : 'this month'
+  const statementEmptyLabel =
+    statementMode === 'last20' ? 'in the last 20 days' :
+    statementMode === 'all-time' ? 'recorded yet' :
+    statementMode === 'custom' ? 'in the selected dates' : `in ${statementMonthLabel}`
 
   // Statement of Account — chronological earning/payment ledger with a
   // running balance, correctly opening-balance-adjusted for a partial period
@@ -180,7 +186,9 @@ export default function Employees() {
 
   function openWorker(w: Worker) {
     setSelectedWorker(w)
-    setStatementMode('month')
+    setStatementMode('last20')
+    setStmtCustomFrom('')
+    setStmtCustomTo('')
     setStatementMonth(() => {
       const d = new Date()
       return new Date(d.getFullYear(), d.getMonth(), 1)
@@ -661,37 +669,50 @@ export default function Employees() {
         )}
 
         {/* ══════════ EMPLOYEE STATEMENT OF ACCOUNT ══════════
-            Statement of Account — month-based by default (business
-            requirement, 2026-09-06): opens on the CURRENT month, navigated
-            with ← / → (same convention as Expenses.tsx). "All time" is a
-            de-emphasized, explicit opt-in — never the default. */}
+            Opens on the last 20 days; Month (← / →), All time and Custom are opt-ins. */}
         <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 10 }}>Statement of account</div>
 
         <div className="filter-row" style={{ justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button className="btn" onClick={goToPrevStatementMonth} title="Previous month">
-              <i className="ti ti-chevron-left" style={{ fontSize: 14 }} />
-            </button>
-            <div style={{ fontWeight: 600, fontSize: 14, minWidth: 140, textAlign: 'center', fontFamily: "'IBM Plex Mono', monospace" }}>
-              {statementMode === 'all-time' ? 'All time' : statementMonthLabel}
-            </div>
-            <button className="btn" onClick={goToNextStatementMonth} title="Next month">
-              <i className="ti ti-chevron-right" style={{ fontSize: 14 }} />
-            </button>
+            {statementMode === 'month' && (
+              <>
+                <button className="btn" onClick={goToPrevStatementMonth} title="Previous month">
+                  <i className="ti ti-chevron-left" style={{ fontSize: 14 }} />
+                </button>
+                <div style={{ fontWeight: 600, fontSize: 14, minWidth: 140, textAlign: 'center', fontFamily: "'IBM Plex Mono', monospace" }}>
+                  {statementMonthLabel}
+                </div>
+                <button className="btn" onClick={goToNextStatementMonth} title="Next month">
+                  <i className="ti ti-chevron-right" style={{ fontSize: 14 }} />
+                </button>
+              </>
+            )}
+            {statementMode === 'last20' && (
+              <div style={{ fontWeight: 600, fontSize: 14, fontFamily: "'IBM Plex Mono', monospace" }}>{formatDate(dateFrom, { day: '2-digit' })} — {formatDate(dateTo, { day: '2-digit' })}</div>
+            )}
+            {statementMode === 'all-time' && (
+              <div style={{ fontWeight: 600, fontSize: 14, fontFamily: "'IBM Plex Mono', monospace" }}>All time</div>
+            )}
+            {statementMode === 'custom' && (
+              <div className="filter-dates">
+                <span className="lbl">From</span>
+                <input className="date-mini" type="date" value={stmtCustomFrom} onChange={e => setStmtCustomFrom(e.target.value)} />
+                <span className="lbl">To</span>
+                <input className="date-mini" type="date" value={stmtCustomTo} onChange={e => setStmtCustomTo(e.target.value)} />
+              </div>
+            )}
           </div>
-          <button
-            className="btn"
-            style={{ fontSize: 12, color: 'var(--text3)' }}
-            onClick={() => setStatementMode(m => m === 'all-time' ? 'month' : 'all-time')}
-          >
-            {statementMode === 'all-time' ? <><i className="ti ti-calendar" style={{ fontSize: 13 }} /> Return to monthly view</> : <><i className="ti ti-infinity" style={{ fontSize: 13 }} /> View all time</>}
-          </button>
+          <div className="seg">
+            {([['last20', 'Last 20 days'], ['month', 'Month'], ['all-time', 'All time'], ['custom', 'Custom']] as const).map(([k, lbl]) => (
+              <div key={k} className={`seg-opt ${statementMode === k ? 'sel' : ''}`} onClick={() => setStatementMode(k)}>{lbl}</div>
+            ))}
+          </div>
         </div>
 
         <div className="stmt-summary">
           <div className="stmt-cell"><div className="l">Opening balance</div><div className="v">{formatUsd(statementOpening)}</div></div>
-          <div className="stmt-cell"><div className="l">Earned {statementMode === 'all-time' ? '(all time)' : 'this month'}</div><div className="v green">{formatUsd(statementEarnedTotal)}</div></div>
-          <div className="stmt-cell"><div className="l">Paid {statementMode === 'all-time' ? '(all time)' : 'this month'}</div><div className="v amber">{formatUsd(statementPaidTotal)}</div></div>
+          <div className="stmt-cell"><div className="l">Earned {statementTotalsLabel}</div><div className="v green">{formatUsd(statementEarnedTotal)}</div></div>
+          <div className="stmt-cell"><div className="l">Paid {statementTotalsLabel}</div><div className="v amber">{formatUsd(statementPaidTotal)}</div></div>
           <div className="stmt-cell"><div className="l">Closing balance</div><div className={`v ${statementClosing > 0 ? 'amber' : statementClosing < 0 ? 'red' : 'green'}`}>{formatUsd(statementClosing)}</div></div>
         </div>
 
@@ -733,7 +754,7 @@ export default function Employees() {
                   )
                 })}
                 {statementEntries.length === 0 && (
-                  <tr><td colSpan={5} className="empty">No earnings or payments {statementMode !== 'all-time' ? `in ${statementMonthLabel}` : 'recorded yet'}</td></tr>
+                  <tr><td colSpan={5} className="empty">No earnings or payments {statementEmptyLabel}</td></tr>
                 )}
               </tbody>
               {statementEntries.length > 0 && (

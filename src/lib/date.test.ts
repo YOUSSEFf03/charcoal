@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { currentWeekToDateRange, currentMonthToDateRange, toDateOnlyString, daysUntil, formatEtaCountdown } from './date'
+import { lastDaysRange, currentWeekToDateRange, currentMonthToDateRange, toDateOnlyString, daysUntil, formatEtaCountdown } from './date'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -56,6 +56,20 @@ describe('currentMonthToDateRange (regression — pre-existing helper, confirmin
     const { dateFrom, dateTo } = currentMonthToDateRange()
     expect(dateFrom).toBe('2026-08-01')
     expect(dateTo).toBe('2026-08-19')
+  })
+})
+
+describe('lastDaysRange', () => {
+  it('counts today: 20 days on 1 Dec is 12 Nov through 1 Dec, even just after midnight', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 1, 0, 30))
+    expect(lastDaysRange(20)).toEqual({ dateFrom: '2026-11-12', dateTo: '2026-12-01' })
+  })
+
+  it('crosses a year boundary', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2027, 0, 5, 12, 0))
+    expect(lastDaysRange(20)).toEqual({ dateFrom: '2026-12-17', dateTo: '2027-01-05' })
   })
 })
 

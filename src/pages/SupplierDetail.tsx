@@ -11,16 +11,12 @@ import { StatementActionDialog } from '../components/share/StatementActionDialog
 import { supplierContacts } from '../lib/share/contacts'
 import { useExportColumnsModal } from '../components/ui/ExportColumnsModal'
 import { formatUsd } from '../lib/money'
-import { formatDate, toDateOnlyString } from '../lib/date'
+import { formatDate, lastDaysRange, STATEMENT_RECENT_DAYS, toDateOnlyString } from '../lib/date'
 
 type View = 'detail' | 'statement'
-// Statement of Account presentation (monthly-statement unification,
-// 2026-09-07): the PRIMARY view is always a single calendar month, navigated
-// with ← / → — same convention as Employees.tsx's Statement of Account and
-// ClientDetail.tsx's Client Statement tab. "All time" and "Custom" (the
-// free-text From/To range this tab used to default to) remain available as
-// de-emphasized, explicit opt-ins — never the default.
-type StatementMode = 'month' | 'all-time' | 'custom'
+// Statement of Account: opens on the last 20 days (2026-12-01). Month (navigated
+// with ← / →), All time and Custom (free From/To) are opt-ins.
+type StatementMode = 'last20' | 'month' | 'all-time' | 'custom'
 
 function initialsOf(name?: string | null): string {
   if (!name) return '?'
@@ -138,7 +134,7 @@ export default function SupplierDetail() {
   // Statement of Account sub-view filters. dateFrom/dateTo are sent to the backend
   // (the opening balance is computed server-side for the exact selected range);
   // type/search are display-only filters applied client-side to the fetched entries.
-  const [statementMode, setStatementMode] = useState<StatementMode>('month')
+  const [statementMode, setStatementMode] = useState<StatementMode>('last20')
   const [statementMonth, setStatementMonth] = useState(() => {
     const d = new Date()
     return new Date(d.getFullYear(), d.getMonth(), 1)
@@ -151,6 +147,10 @@ export default function SupplierDetail() {
   const statementMonthYear  = statementMonth.getFullYear()
   const statementMonthIdx   = statementMonth.getMonth()
   const statementMonthLabel = statementMonth.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+  function openStatement() {
+    setStatementMode('last20')
+    setView('statement')
+  }
   function goToPrevStatementMonth() {
     setStatementMode('month')
     setStatementMonth(d => new Date(d.getFullYear(), d.getMonth() - 1, 1))
@@ -160,6 +160,7 @@ export default function SupplierDetail() {
     setStatementMonth(d => new Date(d.getFullYear(), d.getMonth() + 1, 1))
   }
   const { dateFrom: stmtFrom, dateTo: stmtTo } =
+    statementMode === 'last20'   ? lastDaysRange(STATEMENT_RECENT_DAYS) :
     statementMode === 'all-time' ? { dateFrom: undefined, dateTo: undefined } :
     statementMode === 'custom'   ? { dateFrom: customFrom || undefined, dateTo: customTo || undefined } :
     {
@@ -205,7 +206,8 @@ export default function SupplierDetail() {
   const stmtOpening = parseFloat(ledgerQ.data?.summary.openingBalance ?? '0')
   const stmtClosing = parseFloat(ledgerQ.data?.summary.outstanding ?? String(stmtOpening))
   const stmtOpeningDate = statementMode === 'custom' && !stmtFrom ? '' : fmtDate(stmtFrom)
-  const stmtPeriod = statementMode === 'all-time' ? 'All time'
+  const stmtPeriod = statementMode === 'last20' ? `${fmtDate(stmtFrom)} — ${fmtDate(stmtTo)}`
+    : statementMode === 'all-time' ? 'All time'
     : statementMode === 'custom' ? (stmtFrom || stmtTo ? `${stmtFrom ? fmtDate(stmtFrom) : 'start'} — ${stmtTo ? fmtDate(stmtTo) : 'today'}` : 'Custom range')
     : statementMonthLabel
   const stmtFilterActive = stmtType !== 'all' || stmtQ
@@ -341,7 +343,7 @@ export default function SupplierDetail() {
         {view === 'detail' ? (
           <>
             <button className="btn" onClick={openEditModal}><i className="ti ti-edit" style={{ fontSize: 15 }} /> Edit</button>
-            <button className="btn" onClick={() => setView('statement')}>
+            <button className="btn" onClick={openStatement}>
               <i className="ti ti-table" style={{ fontSize: 15 }} /> Statement of account
             </button>
             <button className="btn primary" onClick={() => setPayOpen(true)}>
@@ -392,7 +394,7 @@ export default function SupplierDetail() {
               {outstanding > 0 ? money(outstanding) : totalSpent > 0 ? 'Settled' : '—'}
             </div>
             <div style={{ fontSize: 10.5, color: 'var(--text3)', marginTop: -2 }}>
-              cost basis — see <a href="#" onClick={e => { e.preventDefault(); setView('statement') }} style={{ color: 'inherit', textDecoration: 'underline' }}>statement</a> for accounts payable
+              cost basis — see <a href="#" onClick={e => { e.preventDefault(); openStatement() }} style={{ color: 'inherit', textDecoration: 'underline' }}>statement</a> for accounts payable
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 16, marginTop: 6 }}>
               <span style={{ fontSize: 12, color: 'var(--text2)' }}>
@@ -723,6 +725,9 @@ export default function SupplierDetail() {
                     </button>
                   </>
                 )}
+                {statementMode === 'last20' && (
+                  <div style={{ fontWeight: 600, fontSize: 14, fontFamily: "'IBM Plex Mono', monospace" }}>{stmtPeriod}</div>
+                )}
                 {statementMode === 'all-time' && (
                   <div style={{ fontWeight: 600, fontSize: 14, fontFamily: "'IBM Plex Mono', monospace" }}>All time</div>
                 )}
@@ -736,7 +741,7 @@ export default function SupplierDetail() {
                 )}
               </div>
               <div className="seg">
-                {([['month', 'Month'], ['all-time', 'All time'], ['custom', 'Custom']] as const).map(([k, lbl]) => (
+                {([['last20', 'Last 20 days'], ['month', 'Month'], ['all-time', 'All time'], ['custom', 'Custom']] as const).map(([k, lbl]) => (
                   <div key={k} className={`seg-opt ${statementMode === k ? 'sel' : ''}`} onClick={() => setStatementMode(k)}>{lbl}</div>
                 ))}
               </div>
