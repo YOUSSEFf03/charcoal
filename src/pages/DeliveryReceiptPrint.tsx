@@ -4,8 +4,8 @@ import { useOrder } from '../hooks/useOrders'
 import { useBagTypes } from '../hooks/useBagTypes'
 import { useCompanyInfo } from '../hooks/useSettings'
 import { toDocCompany } from '../lib/companyInfo'
-import { useArabicTranslations } from '../hooks/useTranslation'
-import { buildDeliveryReceiptData, receiptNeedsTranslation } from '../components/receipt/buildDeliveryReceiptData'
+import { useProductNames } from '../hooks/useProductNames'
+import { buildDeliveryReceiptData } from '../components/receipt/buildDeliveryReceiptData'
 import { useDocLang } from '../lib/i18n/useDocLang'
 import { DocLangToggle } from '../components/ui/DocLangToggle'
 import {
@@ -45,9 +45,10 @@ export default function DeliveryReceiptPrint() {
   }
 
   const bagTypes = bagTypesQ.data ?? []
-  const translations = useArabicTranslations(receiptNeedsTranslation(order, lang) && order ? [order.charcoalType] : [])
+  // Never blocks the receipt: if the names can't be loaded it prints in English.
+  const productNamesQ = useProductNames()
 
-  if (orderQ.isLoading || bagTypesQ.isLoading || companyQ.isLoading) {
+  if (orderQ.isLoading || bagTypesQ.isLoading || companyQ.isLoading || productNamesQ.isLoading) {
     return (
       <div style={{ minHeight: '100vh', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ width: 32, height: 32, border: '3px solid #ddd', borderTopColor: '#1a1a1a', borderRadius: '50%', animation: 'drprint-spin 0.8s linear infinite' }} />
@@ -78,7 +79,7 @@ export default function DeliveryReceiptPrint() {
   }
 
   const orderDisplay = order.displayId ?? `#${order.id.slice(0, 8).toUpperCase()}`
-  const data = buildDeliveryReceiptData(order, bagTypes, lang, translations)
+  const data = buildDeliveryReceiptData(order, bagTypes, lang, productNamesQ.data)
 
   return (
     <div className="dr-print-shell" style={{ minHeight: '100vh', background: '#e9e8e4', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '28px 16px 60px' }}>

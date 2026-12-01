@@ -1,11 +1,10 @@
-import { useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DocumentActionDialog } from './DocumentActionDialog'
 import { bagTypesQuery, clientQuery, orderQuery } from './documentQueries'
 import Modal from '../ui/Modal'
 import { DeliveryReceiptDocument } from '../receipt/DeliveryReceiptDocument'
-import { buildDeliveryReceiptData, receiptNeedsTranslation, type ReceiptBagType } from '../receipt/buildDeliveryReceiptData'
-import { useArabicTranslations } from '../../hooks/useTranslation'
+import { buildDeliveryReceiptData, type ReceiptBagType } from '../receipt/buildDeliveryReceiptData'
+import { fetchProductNames, PRODUCT_NAMES_KEY } from '../../lib/productNames'
 import { loadDocCompany } from '../../lib/companyInfo'
 import { clientPhoneContacts } from '../../lib/share/contacts'
 import { openPrintRoute } from '../../lib/share/printRoute'
@@ -35,17 +34,15 @@ export function DeliveryReceiptActionDialog(props: DeliveryReceiptActionDialogPr
 
 function Body({ open, onClose, order, bagTypes }: DeliveryReceiptActionDialogProps) {
   const { data: client } = useQuery(clientQuery(order.client.id))
-  // Machine translation of a non-glossary charcoal type (cached app-wide); the
-  // latest result is read at build time so a late translation is still used.
-  const translations = useArabicTranslations(receiptNeedsTranslation(order, 'bilingual') ? [order.charcoalType] : [])
-  const translationsRef = useRef(translations)
-  translationsRef.current = translations
+  const qc = useQueryClient()
 
   const display = order.displayId ?? `#${order.id.slice(0, 8).toUpperCase()}`
 
   const buildFile = async (l: ReceiptLang) => {
     const company = await loadDocCompany()
-    const data = buildDeliveryReceiptData(order, bagTypes, l, translationsRef.current)
+    // Never blocks the receipt: if the names can't be loaded it prints in English.
+    const names = await qc.fetchQuery({ queryKey: PRODUCT_NAMES_KEY, queryFn: fetchProductNames }).catch(() => undefined)
+    const data = buildDeliveryReceiptData(order, bagTypes, l, names)
     const suffix = l === 'bilingual' ? '' : ` (${l.toUpperCase()})`
     return renderElementToPdfFile(
       <DeliveryReceiptDocument data={data} company={company} widthMm={210} lang={l} />,

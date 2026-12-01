@@ -33,7 +33,7 @@ vi.mock('../hooks/useOrders', () => ({ useOrder: () => ({ data: order, isLoading
 vi.mock('../hooks/useBagTypes', () => ({
   useBagTypes: () => ({ data: [{ id: 'bt1', nominalKg: '5' }], isLoading: false }),
 }))
-vi.mock('../hooks/useTranslation', () => ({ useArabicTranslations: () => new Map<string, string>() }))
+vi.mock('../hooks/useProductNames', () => ({ useProductNames: () => ({ data: [], isLoading: false }) }))
 
 const companyInfo = { name: 'farah charcoal', phone: '03454385', address: 'rachiine main road', addressAr: 'رشعين - الطريق الرئيسي', taxNo: '', email: '', footer: '' }
 const mockCompany = vi.fn((): unknown => ({ data: companyInfo, isLoading: false, isError: false }))

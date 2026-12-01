@@ -20,6 +20,20 @@ const order = (over: Partial<ClientOrderDetail> = {}) => ({
   ...over,
 }) as unknown as ClientOrderDetail
 
+describe('buildDeliveryReceiptData — Arabic product name', () => {
+  const names = [{ name: 'Oak', nameAr: 'سنديان' }, { name: 'de2', nameAr: '' }]
+
+  it('uses the name from Settings, ignoring case and extra spaces', () => {
+    const data = buildDeliveryReceiptData(order({ charcoalType: ' oak ' }), [], 'bilingual', names)
+    expect(data.items[0].descriptionAr).toBe('سنديان')
+  })
+
+  it('shows English only when the product has no Arabic name or the names are unavailable', () => {
+    expect(buildDeliveryReceiptData(order({ charcoalType: 'de2' }), [], 'ar', names).items[0].descriptionAr).toBeUndefined()
+    expect(buildDeliveryReceiptData(order(), [], 'ar').items[0].descriptionAr).toBeUndefined()
+  })
+})
+
 describe('buildDeliveryReceiptData — location', () => {
   it('has no location for a single-location client', () => {
     expect(buildDeliveryReceiptData(order(), [], 'en').location).toBeNull()

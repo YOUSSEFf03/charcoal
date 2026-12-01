@@ -5,6 +5,7 @@ import { SettingsService } from './settings.service';
 import { Roles } from '../auth/roles.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { UpdateCompanyInfoDto } from './dto/update-company-info.dto';
+import { UpdateProductNamesDto } from './dto/update-product-names.dto';
 
 class SetRateDto {
   @IsInt() @Min(1) rate: number;
@@ -47,6 +48,19 @@ export class SettingsController {
   @Roles('owner')
   async setCompanyInfo(@Body() dto: UpdateCompanyInfoDto) {
     return this.settingsService.setCompanyInfo(dto);
+  }
+
+  @ApiOperation({ summary: 'List every product with its Arabic name (shown on delivery receipts)' })
+  @Get('product-names')
+  async getProductNames() {
+    return this.settingsService.getProductNames();
+  }
+
+  @ApiOperation({ summary: 'Save Arabic names of products (owner only)' })
+  @Put('product-names')
+  @Roles('owner')
+  async setProductNames(@Body() dto: UpdateProductNamesDto) {
+    return this.settingsService.setProductNames(dto.items);
   }
 
   @ApiOperation({ summary: 'Get the configured global daily-wage amount (USD), used by the Employee Detail "Daily wage" button' })

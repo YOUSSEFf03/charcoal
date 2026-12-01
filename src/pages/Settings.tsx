@@ -7,10 +7,11 @@ import { useRate } from '../context/RateContext'
 import { useTraqoAccounts, useUpdateTraqoAccount } from '../hooks/useTraqoAccounts'
 import { useCompanyInfo, useUpdateCompanyInfo, useDailyWageRate, useSetDailyWageRate } from '../hooks/useSettings'
 import { useMobileDevices, useRevokeMobileDevice } from '../hooks/useMobileDevices'
+import { ProductNamesForm } from '../components/settings/ProductNamesForm'
 import { formatDateTime } from '../lib/date'
 import type { User, Role, BagType, MobileDevice } from '../types/api'
 
-type Section = 'company' | 'currency' | 'wages' | 'bagtypes' | 'driverrates' | 'receivers' | 'users' | 'traqo' | 'mobiledevices' | 'preferences' | 'danger'
+type Section = 'company' | 'currency' | 'wages' | 'products' | 'bagtypes' | 'driverrates' | 'receivers' | 'users' | 'traqo' | 'mobiledevices' | 'preferences' | 'danger'
 
 interface PrefToggle { label: string; desc: string; on: boolean }
 
@@ -45,7 +46,8 @@ const NAV: NavItem[] = [
   { section: 'company', label: 'Company info', icon: 'ti-building', group: 'Business' },
   { section: 'currency', label: 'Currency & rate', icon: 'ti-currency-dollar' },
   { section: 'wages', label: 'Employee wages', icon: 'ti-wallet' },
-  { section: 'bagtypes',    label: 'Bag types',    icon: 'ti-box',   group: 'Stock' },
+  { section: 'products', label: 'Products', icon: 'ti-tag', group: 'Stock' },
+  { section: 'bagtypes',    label: 'Bag types',    icon: 'ti-box' },
   { section: 'driverrates', label: 'Driver rates', icon: 'ti-truck' },
   { section: 'receivers', label: 'Money receivers', icon: 'ti-cash', group: 'Finance' },
   { section: 'users', label: 'Users & roles', icon: 'ti-users', group: 'Access' },
@@ -324,6 +326,14 @@ export default function Settings() {
                   </div>
                 </div>
               </div>
+            </div>
+          </>}
+
+          {section === 'products' && <>
+            <SectionHeader title="Products" desc="The Arabic name of each product, printed on delivery receipts. Leave a box empty to print the English name only." />
+            <div style={card}>
+              <div style={cardHd}><div style={cardTl}><i className="ti ti-tag" style={{ fontSize: 15, color: 'var(--text2)' }} /> Arabic names</div></div>
+              <ProductNamesForm onToast={showToast} />
             </div>
           </>}
 

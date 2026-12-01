@@ -11,7 +11,18 @@ export interface CompanyInfo {
   footer: string;
 }
 
+/** A product (charcoal type) and its Arabic name ('' = none yet). */
+export interface ProductName {
+  name: string;
+  nameAr: string;
+}
+
 const COMPANY_INFO_KEY = 'company_info';
+
+// One Setting row per product, so saving one never rewrites another.
+const PRODUCT_AR_PREFIX = 'product_ar:';
+/** Same rule as src/lib/productNames.ts: case and extra spaces don't matter. */
+const productKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
 const DEFAULT_COMPANY_INFO: CompanyInfo = {
   name: '',
@@ -88,5 +99,42 @@ export class SettingsService {
       create: { key: 'daily_wage_rate', value: String(rate) },
     });
     return rate;
+  }
+
+  /**
+   * Products are free text (there is no product table), so the list is every
+   * distinct charcoal type on stock, orders and container lines.
+   */
+  async getProductNames(): Promise<ProductName[]> {
+    const pick = { distinct: ['charcoalType' as const], select: { charcoalType: true }, orderBy: { charcoalType: 'asc' as const } };
+    const [lots, orders, lines, saved] = await Promise.all([
+      this.prisma.stockLot.findMany(pick),
+      this.prisma.clientOrder.findMany(pick),
+      this.prisma.containerProductLine.findMany(pick),
+      this.prisma.setting.findMany({ where: { key: { startsWith: PRODUCT_AR_PREFIX } } }),
+    ]);
+    const arabic = new Map(saved.map((s) => [s.key.slice(PRODUCT_AR_PREFIX.length), s.value]));
+    const products = new Map<string, string>();
+    for (const { charcoalType } of [...lots, ...orders, ...lines]) {
+      const key = productKey(charcoalType);
+      if (key && !products.has(key)) products.set(key, charcoalType.trim());
+    }
+    return [...products]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, name]) => ({ name, nameAr: arabic.get(key) ?? '' }));
+  }
+
+  /** Saves the given products only; a blank Arabic name removes the saved one. */
+  async setProductNames(items: ProductName[]): Promise<ProductName[]> {
+    await this.prisma.$transaction(
+      items.map(({ name, nameAr }) => {
+        const key = PRODUCT_AR_PREFIX + productKey(name);
+        const value = nameAr.trim();
+        return value
+          ? this.prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } })
+          : this.prisma.setting.deleteMany({ where: { key } });
+      }),
+    );
+    return this.getProductNames();
   }
 }

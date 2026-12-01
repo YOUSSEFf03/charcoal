@@ -15,7 +15,10 @@ vi.mock('../../lib/companyInfo', async (orig) => ({
   ...(await orig<typeof import('../../lib/companyInfo')>()),
   loadDocCompany: async () => company,
 }))
-vi.mock('../../hooks/useTranslation', () => ({ useArabicTranslations: () => new Map<string, string>() }))
+vi.mock('../../lib/productNames', async (orig) => ({
+  ...(await orig<typeof import('../../lib/productNames')>()),
+  fetchProductNames: async () => [],
+}))
 
 import { DeliveryReceiptActionDialog } from './DeliveryReceiptActionDialog'
 import { DailyReportActionDialog } from './DailyReportActionDialog'
