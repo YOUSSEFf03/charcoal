@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useOrder } from '../hooks/useOrders'
 import { useBagTypes } from '../hooks/useBagTypes'
@@ -8,26 +7,16 @@ import { useProductNames } from '../hooks/useProductNames'
 import { buildDeliveryReceiptData } from '../components/receipt/buildDeliveryReceiptData'
 import { useDocLang } from '../lib/i18n/useDocLang'
 import { DocLangToggle } from '../components/ui/DocLangToggle'
-import {
-  DeliveryReceiptDocument,
-  RECEIPT_WIDTHS_MM,
-  type ReceiptWidthMm,
-} from '../components/receipt/DeliveryReceiptDocument'
+import { DeliveryReceiptDocument } from '../components/receipt/DeliveryReceiptDocument'
 
-const WIDTH_STORAGE_KEY = 'dr-width-mm'
 const RECEIPT_LANG_OPTIONS = ['bilingual', 'en', 'ar'] as const
-
-function loadStoredWidth(): ReceiptWidthMm {
-  const stored = Number(localStorage.getItem(WIDTH_STORAGE_KEY))
-  return (RECEIPT_WIDTHS_MM as readonly number[]).includes(stored) ? (stored as ReceiptWidthMm) : 210
-}
 
 /**
  * Standalone printable Delivery Receipt — opened from OrderDetail.tsx via
  * <a href="/orders/:id/delivery-receipt" target="_blank">, same convention
  * as InvoicePrint.tsx ("/invoice/:id"). Real HTML/CSS document (see
- * DeliveryReceiptDocument), printed via window.print() + a paper-width-
- * specific @page rule below — no PDF/canvas/screenshot step.
+ * DeliveryReceiptDocument), printed via window.print() on A5 paper
+ * (@page rule below) — no PDF/canvas/screenshot step.
  */
 export default function DeliveryReceiptPrint() {
   const { id } = useParams<{ id: string }>()
@@ -35,14 +24,8 @@ export default function DeliveryReceiptPrint() {
   const bagTypesQ = useBagTypes()
   const companyQ = useCompanyInfo()
   const order = orderQ.data
-  const [widthMm, setWidthMm] = useState<ReceiptWidthMm>(loadStoredWidth)
   // ?lang=bilingual|en|ar — absent keeps the historical bilingual layout.
   const [lang, setLang] = useDocLang({ allowBilingual: true, fallback: 'bilingual' })
-
-  function changeWidth(w: ReceiptWidthMm) {
-    setWidthMm(w)
-    localStorage.setItem(WIDTH_STORAGE_KEY, String(w))
-  }
 
   const bagTypes = bagTypesQ.data ?? []
   // Never blocks the receipt: if the names can't be loaded it prints in English.
@@ -89,20 +72,7 @@ export default function DeliveryReceiptPrint() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <DocLangToggle value={lang} onChange={setLang} options={RECEIPT_LANG_OPTIONS} />
-          <div style={{ display: 'flex', border: '1px solid #ccc', borderRadius: 8, overflow: 'hidden' }}>
-            {RECEIPT_WIDTHS_MM.map((w) => (
-              <button
-                key={w}
-                onClick={() => changeWidth(w)}
-                style={{
-                  padding: '7px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', border: 'none',
-                  background: widthMm === w ? '#1a1a1a' : '#fff', color: widthMm === w ? '#fff' : '#333',
-                }}
-              >
-                {w}mm
-              </button>
-            ))}
-          </div>
+          <span style={{ fontSize: 12.5, fontWeight: 600, color: '#555' }}>A5</span>
           <button
             onClick={() => window.print()}
             style={{ padding: '8px 18px', background: '#1a1a1a', color: '#fff', border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
@@ -112,10 +82,10 @@ export default function DeliveryReceiptPrint() {
         </div>
       </div>
 
-      <DeliveryReceiptDocument data={data} company={toDocCompany(companyQ.data)} widthMm={widthMm} lang={lang} />
+      <DeliveryReceiptDocument data={data} company={toDocCompany(companyQ.data)} lang={lang} />
 
       <style>{`
-        @page { size: ${widthMm}mm auto; margin: 6mm; }
+        @page { size: A5 portrait; margin: 0; }
         @media print {
           .no-print { display: none !important; }
           body { background: #fff; }

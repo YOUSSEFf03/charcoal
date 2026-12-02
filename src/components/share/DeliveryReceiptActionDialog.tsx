@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DocumentActionDialog } from './DocumentActionDialog'
 import { bagTypesQuery, clientQuery, orderQuery } from './documentQueries'
 import Modal from '../ui/Modal'
-import { DeliveryReceiptDocument } from '../receipt/DeliveryReceiptDocument'
+import { DeliveryReceiptDocument, RECEIPT_PAPER_WIDTH_MM } from '../receipt/DeliveryReceiptDocument'
 import { buildDeliveryReceiptData, type ReceiptBagType } from '../receipt/buildDeliveryReceiptData'
 import { fetchProductNames, PRODUCT_NAMES_KEY } from '../../lib/productNames'
 import { loadDocCompany } from '../../lib/companyInfo'
@@ -45,9 +45,9 @@ function Body({ open, onClose, order, bagTypes }: DeliveryReceiptActionDialogPro
     const data = buildDeliveryReceiptData(order, bagTypes, l, names)
     const suffix = l === 'bilingual' ? '' : ` (${l.toUpperCase()})`
     return renderElementToPdfFile(
-      <DeliveryReceiptDocument data={data} company={company} widthMm={210} lang={l} />,
+      <DeliveryReceiptDocument data={data} company={company} lang={l} />,
       `Delivery Receipt ${data.receiptNo}${suffix}.pdf`,
-      { widthPx: 794, paperWidthMm: 210 },
+      { widthPx: 560, paperWidthMm: RECEIPT_PAPER_WIDTH_MM },
     )
   }
 

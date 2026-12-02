@@ -80,7 +80,7 @@ describe('DeliveryReceiptActionDialog', () => {
     await waitFor(() => expect(mockRenderToPdf).toHaveBeenCalledTimes(1))
     const [el, name] = mockRenderToPdf.mock.calls[0]
     expect(name).toBe('Delivery Receipt SO-0099 (EN).pdf')
-    expect(el.props).toMatchObject({ lang: 'en', widthMm: 210, company })
+    expect(el.props).toMatchObject({ lang: 'en', company })
     expect(el.props.data).toMatchObject({ receiptNo: 'SO-0099', customerName: 'Acme Trading', totalQuantity: 10, totalAmount: 100 })
   })
 

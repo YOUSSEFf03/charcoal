@@ -6,9 +6,8 @@ import type { DocCompany } from '../../lib/companyInfo'
 import { pickName, unitLabel } from '../../lib/i18n/docFormat'
 import { CompanySignature } from './CompanySignature'
 
-/** Physical paper widths this document supports — see index.css's `.dr-page[data-w]` rules. */
-export const RECEIPT_WIDTHS_MM = [80, 150, 180, 210] as const
-export type ReceiptWidthMm = (typeof RECEIPT_WIDTHS_MM)[number]
+/** The receipt prints on A5 paper (148 x 210 mm) only — see index.css's `.dr-page` rules. */
+export const RECEIPT_PAPER_WIDTH_MM = 148
 
 export interface DeliveryReceiptItem {
   no: number
@@ -66,9 +65,7 @@ function Bi({ lang, en, ar }: { lang: ReceiptLang; en: ReactNode; ar: ReactNode 
 /**
  * Renders `data` as a real HTML/CSS document — text stays text, borders stay
  * CSS, the logo stays the original PNG asset. No canvas, no rasterization.
- * `widthMm` drives layout (not just a scale transform) via `.dr-page[data-w]`
- * / `[data-compact]` rules in index.css: 80mm stacks the EN/AR blocks and
- * compacts the table; 150/180/210mm keep the approved two-column layout.
+ * Laid out for A5 paper (see `.dr-page` in index.css), two-column EN/AR layout.
  *
  * `lang` (optional, default 'bilingual' = the historical side-by-side layout):
  * 'en' renders English only; 'ar' renders Arabic only with dir="rtl" lang="ar"
@@ -79,16 +76,13 @@ function Bi({ lang, en, ar }: { lang: ReceiptLang; en: ReactNode; ar: ReactNode 
 export function DeliveryReceiptDocument({
   data,
   company,
-  widthMm,
   lang = 'bilingual',
 }: {
   data: DeliveryReceiptData
   /** Our contact details (Settings → Company); blank fields are left out of the footer. */
   company: DocCompany
-  widthMm: ReceiptWidthMm
   lang?: ReceiptLang
 }) {
-  const compact = widthMm <= 80
   const showEn = lang !== 'ar'
   const showAr = lang !== 'en'
   const isAr = lang === 'ar'
@@ -101,9 +95,7 @@ export function DeliveryReceiptDocument({
   return (
     <div
       className="dr-page"
-      data-w={widthMm}
       data-lang={lang === 'bilingual' ? undefined : lang}
-      data-compact={compact || undefined}
       dir={isAr ? 'rtl' : undefined}
       lang={isAr ? 'ar' : undefined}
     >
@@ -148,7 +140,7 @@ export function DeliveryReceiptDocument({
           <tr>
             <th className="dr-c-no">{L('receipt.no')}</th>
             <th className="dr-c-desc">{L('receipt.itemDescription')}</th>
-            {!compact && <th className="dr-c-type">{L('receipt.typeSize')}</th>}
+            <th className="dr-c-type">{L('receipt.typeSize')}</th>
             <th className="dr-c-unit">{L('common.unit')}</th>
             <th className="dr-c-qty">{L('common.quantity')}</th>
             <th className="dr-c-price">{L('common.unitPrice')}</th>
@@ -162,9 +154,8 @@ export function DeliveryReceiptDocument({
               <td className="dr-c-desc">
                 <div>{isAr ? pickName('ar', it.descriptionEn, it.descriptionAr) : it.descriptionEn}</div>
                 {lang === 'bilingual' && it.descriptionAr && <div className="dr-desc-ar">{it.descriptionAr}</div>}
-                {compact && <div className="dr-desc-sub">{ltr(it.typeSize)}</div>}
               </td>
-              {!compact && <td className="dr-c-type">{ltr(it.typeSize)}</td>}
+              <td className="dr-c-type">{ltr(it.typeSize)}</td>
               <td className="dr-c-unit">
                 {lang === 'bilingual' && <>{it.unit} <span className="dr-th-ar">/ {unitLabel('ar', it.unit)}</span></>}
                 {lang === 'en' && unitLabel('en', it.unit)}

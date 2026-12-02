@@ -2511,12 +2511,8 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
 /* ── Delivery Receipt (Order /:id → Print Delivery Receipt) ─────────────
    Real HTML/CSS document, not a raster export — see
    src/components/receipt/DeliveryReceiptDocument.tsx and
-   src/pages/DeliveryReceiptPrint.tsx. Width is physical (mm units, matching
-   the selected @page size in DeliveryReceiptPrint.tsx); height is intrinsic
-   content height — never fixed/A4. `[data-w]` scales typography per paper
-   width; `[data-compact]` (80mm only) switches the EN/AR field rows and
-   items table from side-by-side to stacked, since 80mm has no room for two
-   full-width columns. */
+   src/pages/DeliveryReceiptPrint.tsx. Always A5 paper (148 x 210 mm):
+   the screen preview shows the A5 sheet, print uses `@page { size: A5 }`. */
 .dr-page {
   background: #fff;
   color: #1a1a1a;
@@ -2524,12 +2520,11 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
   box-sizing: border-box;
   margin: 0 auto;
   border: 1.5px solid #1a1a1a;
+  width: 148mm;
+  min-height: 210mm;
   padding: 6mm;
+  font-size: 9.5px;
 }
-.dr-page[data-w="80"]   { width: 80mm;  padding: 3mm; font-size: 7.3px; }
-.dr-page[data-w="150"]  { width: 150mm; padding: 5mm; font-size: 9.5px; }
-.dr-page[data-w="180"]  { width: 180mm; padding: 6mm; font-size: 10.5px; }
-.dr-page[data-w="210"]  { width: 210mm; padding: 8mm; font-size: 11.5px; }
 
 .dr-logo-row { display: flex; justify-content: center; margin-bottom: 0.6em; }
 .dr-logo { height: 6em; width: auto; }
@@ -2537,13 +2532,11 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
 .dr-title-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.4em; }
 .dr-title-en { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 2em; letter-spacing: 0.5px; }
 .dr-title-ar { font-family: 'Noto Sans Arabic', sans-serif; font-weight: 700; font-size: 2em; direction: rtl; }
-.dr-page[data-compact] .dr-title-row { flex-direction: column; align-items: center; gap: 0.15em; text-align: center; }
 
 .dr-rule { border: none; border-top: 1.3px solid #1a1a1a; margin: 0.5em 0; }
 .dr-rule-thick { border-top-width: 1.8px; margin-bottom: 0.7em; }
 
 .dr-bi-row { display: flex; gap: 1em; margin: 0.35em 0; }
-.dr-page[data-compact] .dr-bi-row { flex-direction: column; gap: 0.15em; }
 .dr-field { flex: 1 1 50%; display: flex; gap: 0.4em; align-items: baseline; min-width: 0; }
 .dr-field.dr-ar { direction: rtl; font-family: 'Noto Sans Arabic', sans-serif; text-align: right; }
 .dr-label { font-weight: 700; white-space: nowrap; }
@@ -2556,8 +2549,6 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
 .dr-table thead th { background: #f3f2ef; font-size: 0.92em; line-height: 1.35; }
 .dr-table thead .dr-th-ar { display: block; font-size: 0.95em; }
 .dr-c-no { width: 6%; text-align: center; }
-.dr-page[data-compact] .dr-c-no { width: 11%; }
-.dr-page[data-compact] .dr-table thead th { font-size: 0.85em; padding: 0.4em 0.3em; }
 .dr-c-desc { width: auto; }
 .dr-c-type { width: 16%; }
 .dr-c-unit { width: 12%; }
@@ -2567,7 +2558,6 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
 .dr-table td.dr-c-no, .dr-table td.dr-c-qty, .dr-table td.dr-c-price, .dr-table td.dr-c-total { text-align: end; }
 .dr-table td.dr-c-no { text-align: center; }
 .dr-desc-ar { direction: rtl; font-family: 'Noto Sans Arabic', sans-serif; text-align: right; font-size: 0.95em; margin-top: 0.15em; }
-.dr-desc-sub { color: #5a5750; font-size: 0.88em; margin-top: 0.15em; }
 
 .dr-totals-row { display: flex; border: 1px solid #1a1a1a; border-top: none; }
 .dr-totals-cell { flex: 1; padding: 0.5em 0.6em; border-inline-start: 1px solid #1a1a1a; font-weight: 700; }
@@ -2585,12 +2575,9 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
 /* Our signature, sitting on the line. Absolute so a missing image shifts nothing. */
 .dr-sig-img { position: absolute; bottom: -0.6em; inset-inline-start: 1em; height: 5.6em; width: auto; max-width: none; }
 .dr-sig-total { text-align: end; }
-.dr-page[data-compact] .dr-sig-row { flex-direction: column; align-items: stretch; gap: 1em; }
-.dr-page[data-compact] .dr-sig-total { text-align: start; }
 
 .dr-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 1.2em; margin-top: 1.6em; padding-top: 0.6em; border-top: 1px solid #1a1a1a; font-size: 0.85em; color: #3a3832; }
 .dr-footer .dr-th-ar { margin-inline-start: 0.35em; }
-.dr-page[data-compact] .dr-footer { flex-direction: column; align-items: center; text-align: center; gap: 0.25em; }
 
 /* Single-language receipts (?lang=en | ar). Bilingual (no data-lang) is unchanged. */
 .dr-page[data-lang] .dr-title-row { justify-content: center; }
@@ -2604,7 +2591,7 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
 
 @media print {
   .dr-print-shell { background: #fff !important; padding: 0 !important; }
-  .dr-page { border: none; }
+  .dr-page { border: none; min-height: 0; }
 }
 
 /* ── Full Day Report (Reports → Full Day Report tab → Print) ─────────────

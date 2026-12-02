@@ -143,16 +143,14 @@ describe('DeliveryReceiptPrint languages', () => {
     expect(page.querySelector('.dr-c-qty bdi')!.textContent).toBe('3')
   })
 
-  it.each([80, 150, 180, 210])('lang=ar renders at %imm', async (mm) => {
-    const user = userEvent.setup()
+  it('A5 is the only paper size: no width buttons, @page A5', () => {
     const { container } = receipt('?lang=ar')
-    await user.click(screen.getByRole('button', { name: `${mm}mm` }))
+    for (const mm of [80, 88, 150, 180, 210]) expect(screen.queryByRole('button', { name: `${mm}mm` })).toBeNull()
+    expect(container.innerHTML).toContain('size: A5 portrait')
     const page = docRoot(container)
-    expect(page.getAttribute('data-w')).toBe(String(mm))
     expect(page.getAttribute('dir')).toBe('rtl')
     expect(within(page).getByText('سند تسليم')).toBeTruthy()
-    // compact (80mm) drops the Type / Size column.
-    expect(!!page.querySelector('.dr-c-type')).toBe(mm > 80)
+    expect(!!page.querySelector('.dr-c-type')).toBe(true)
   })
 
   it('toggle offers bilingual / EN / Arabic and switches the document', async () => {
