@@ -146,7 +146,7 @@ describe('DeliveryReceiptPrint languages', () => {
   it('A5 is the only paper size: no width buttons, @page A5', () => {
     const { container } = receipt('?lang=ar')
     for (const mm of [80, 88, 150, 180, 210]) expect(screen.queryByRole('button', { name: `${mm}mm` })).toBeNull()
-    expect(container.innerHTML).toContain('size: A5 portrait')
+    expect(container.innerHTML).toContain('size: 150mm 210mm')
     const page = docRoot(container)
     expect(page.getAttribute('dir')).toBe('rtl')
     expect(within(page).getByText('سند تسليم')).toBeTruthy()

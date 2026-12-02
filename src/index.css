@@ -2511,8 +2511,10 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
 /* ── Delivery Receipt (Order /:id → Print Delivery Receipt) ─────────────
    Real HTML/CSS document, not a raster export — see
    src/components/receipt/DeliveryReceiptDocument.tsx and
-   src/pages/DeliveryReceiptPrint.tsx. Always A5 paper (148 x 210 mm):
-   the screen preview shows the A5 sheet, print uses `@page { size: A5 }`. */
+   src/pages/DeliveryReceiptPrint.tsx. Always 150 x 210 mm paper (the user's A5-size sheets):
+   the screen preview shows the A5 sheet, print uses `@page { size: 150mm 210mm }`.
+   DeliveryReceiptPrint sizes the text so the content fills the sheet; the
+   signature + footer sit at the bottom (margin-top: auto). */
 .dr-page {
   background: #fff;
   color: #1a1a1a;
@@ -2520,10 +2522,12 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
   box-sizing: border-box;
   margin: 0 auto;
   border: 1.5px solid #1a1a1a;
-  width: 148mm;
+  width: 150mm;
   min-height: 210mm;
-  padding: 6mm;
+  padding: 5mm;
   font-size: 9.5px;
+  display: flex;
+  flex-direction: column;
 }
 
 .dr-logo-row { display: flex; justify-content: center; margin-bottom: 0.6em; }
@@ -2569,7 +2573,7 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
 .dr-notes-row { display: flex; align-items: baseline; gap: 0.5em; margin-top: 1em; padding-bottom: 1.4em; border-bottom: 1px solid #1a1a1a; }
 .dr-notes-line { flex: 1; font-family: 'Noto Sans Arabic', sans-serif; direction: rtl; text-align: right; overflow-wrap: anywhere; }
 
-.dr-sig-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5em; margin-top: 1.6em; }
+.dr-sig-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5em; margin-top: auto; padding-top: 1.6em; }
 .dr-sig-block { flex: 1 1 55%; }
 .dr-sig-line { border-top: 1px solid #1a1a1a; width: 70%; margin-top: 5.4em; position: relative; }
 /* Our signature, sitting on the line. Absolute so a missing image shifts nothing. */
@@ -2591,7 +2595,7 @@ select.form-input { appearance:none; -webkit-appearance:none; background-image:u
 
 @media print {
   .dr-print-shell { background: #fff !important; padding: 0 !important; }
-  .dr-page { border: none; min-height: 0; }
+  .dr-page { border: none; min-height: 0; height: 209mm; overflow: hidden; }
 }
 
 /* ── Full Day Report (Reports → Full Day Report tab → Print) ─────────────

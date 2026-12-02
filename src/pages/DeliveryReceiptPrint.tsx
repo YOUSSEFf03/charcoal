@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { useOrder } from '../hooks/useOrders'
 import { useBagTypes } from '../hooks/useBagTypes'
@@ -11,11 +12,57 @@ import { DeliveryReceiptDocument } from '../components/receipt/DeliveryReceiptDo
 
 const RECEIPT_LANG_OPTIONS = ['bilingual', 'en', 'ar'] as const
 
+const PX_PER_MM = 96 / 25.4
+/** A5 is 210mm tall; aim a hair under so rounding never spills onto a second sheet. */
+const A5_FIT_HEIGHT_PX = 209 * PX_PER_MM
+
+/**
+ * Grows the receipt's text until the content is as tall as an A5 sheet, so the
+ * printed page is filled instead of leaving the bottom empty (few items) and
+ * shrinks it if there are many items. Re-fits when fonts/images finish loading
+ * and right before printing.
+ */
+function FitToA5({ children, fitKey }: { children: ReactNode; fitKey: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const page = ref.current?.querySelector<HTMLElement>('.dr-page')
+    if (!page) return
+    const fit = () => {
+      page.style.minHeight = '0'
+      page.style.height = 'auto'
+      const fits = () => page.scrollHeight <= A5_FIT_HEIGHT_PX && page.scrollWidth <= page.clientWidth + 1
+      let lo = 6
+      let hi = 22
+      for (let i = 0; i < 14; i++) {
+        const mid = (lo + hi) / 2
+        page.style.fontSize = `${mid}px`
+        if (fits()) lo = mid
+        else hi = mid
+      }
+      page.style.fontSize = `${Math.floor(lo * 100) / 100}px`
+      page.style.minHeight = ''
+      page.style.height = ''
+    }
+    fit()
+    let alive = true
+    document.fonts?.ready.then(() => alive && fit())
+    const imgs = Array.from(page.querySelectorAll('img'))
+    imgs.forEach((img) => img.addEventListener('load', fit))
+    window.addEventListener('beforeprint', fit)
+    return () => {
+      alive = false
+      imgs.forEach((img) => img.removeEventListener('load', fit))
+      window.removeEventListener('beforeprint', fit)
+    }
+  }, [fitKey])
+  return <div ref={ref}>{children}</div>
+}
+
 /**
  * Standalone printable Delivery Receipt — opened from OrderDetail.tsx via
  * <a href="/orders/:id/delivery-receipt" target="_blank">, same convention
  * as InvoicePrint.tsx ("/invoice/:id"). Real HTML/CSS document (see
- * DeliveryReceiptDocument), printed via window.print() on A5 paper
+ * DeliveryReceiptDocument), printed via window.print() on 150 x 210 mm paper
  * (@page rule below) — no PDF/canvas/screenshot step.
  */
 export default function DeliveryReceiptPrint() {
@@ -82,10 +129,12 @@ export default function DeliveryReceiptPrint() {
         </div>
       </div>
 
-      <DeliveryReceiptDocument data={data} company={toDocCompany(companyQ.data)} lang={lang} />
+      <FitToA5 fitKey={JSON.stringify([data, lang, companyQ.data])}>
+        <DeliveryReceiptDocument data={data} company={toDocCompany(companyQ.data)} lang={lang} />
+      </FitToA5>
 
       <style>{`
-        @page { size: A5 portrait; margin: 0; }
+        @page { size: 150mm 210mm; margin: 0; }
         @media print {
           .no-print { display: none !important; }
           body { background: #fff; }

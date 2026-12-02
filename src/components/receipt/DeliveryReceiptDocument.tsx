@@ -6,8 +6,8 @@ import type { DocCompany } from '../../lib/companyInfo'
 import { pickName, unitLabel } from '../../lib/i18n/docFormat'
 import { CompanySignature } from './CompanySignature'
 
-/** The receipt prints on A5 paper (148 x 210 mm) only — see index.css's `.dr-page` rules. */
-export const RECEIPT_PAPER_WIDTH_MM = 148
+/** The receipt prints on 150 x 210 mm paper only (the A5-size sheets in use) — see index.css's `.dr-page` rules. */
+export const RECEIPT_PAPER_WIDTH_MM = 150
 
 export interface DeliveryReceiptItem {
   no: number

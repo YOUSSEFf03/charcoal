@@ -47,7 +47,7 @@ function Body({ open, onClose, order, bagTypes }: DeliveryReceiptActionDialogPro
     return renderElementToPdfFile(
       <DeliveryReceiptDocument data={data} company={company} lang={l} />,
       `Delivery Receipt ${data.receiptNo}${suffix}.pdf`,
-      { widthPx: 560, paperWidthMm: RECEIPT_PAPER_WIDTH_MM },
+      { widthPx: 567, paperWidthMm: RECEIPT_PAPER_WIDTH_MM },
     )
   }
 
