@@ -837,24 +837,78 @@ tr.entry-clickable:hover td { background: var(--surface2); }
 .receipt-sig-img { display: block; height: 62px; width: auto; max-width: none; margin-inline-start: 10px; margin-bottom: -6px; }
 .receipt-sig-img + .receipt-sig-company { margin-top: 0; }
 .receipt[dir="rtl"] { font-family: 'Noto Sans Arabic', 'IBM Plex Mono', monospace; }
-/* Arabic invoice (InvoiceDocument → InvoiceDocumentAr): larger text and more
-   line height, since Arabic glyphs are hard to read at the 11px receipt size. */
-.inv-ar { font-size: 13px; line-height: 1.75; }
-.inv-ar .receipt-title { font-size: 17px; font-weight: 700; margin-bottom: 0; }
-.inv-ar .inv-company { text-align: center; font-size: 11.5px; color: var(--text3); }
-.inv-ar .receipt-sub { font-size: 12px; margin: 2px 0 10px; }
-.inv-ar .receipt-row { font-size: 12.5px; padding: 2px 0; }
-.inv-ar .receipt-row.total { font-size: 14px; font-weight: 700; margin-top: 6px; }
-.inv-ar .inv-ref { font-family: 'IBM Plex Mono', monospace; }
-.inv-ar .inv-client > span:last-child { white-space: normal; max-width: 65%; text-align: start; }
-.inv-ar .inv-items-head { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; color: var(--text3); padding-bottom: 7px; margin-bottom: 2px; border-bottom: 1px solid var(--border2); }
-.inv-ar .inv-item { padding: 6px 0; border-bottom: 1px dotted var(--border2); }
-.inv-ar .inv-item:last-of-type { border-bottom: none; }
-.inv-ar .inv-item-main { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; }
-.inv-ar .inv-item-main > span:first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
-.inv-ar .inv-item-main > span:last-child { flex: 0 0 auto; white-space: nowrap; }
-.inv-ar .inv-item-meta { display: flex; flex-wrap: wrap; column-gap: 14px; font-size: 11.5px; color: var(--text2); }
-.inv-ar .inv-status { margin-top: 8px; padding: 5px 8px 9px; border: 1px solid currentColor; border-radius: 6px; text-align: center; font-size: 12px; font-weight: 600; }
+/* ── Invoice (/invoice/:id and its PDF) ────────────────────────────────────
+   src/components/documents/InvoiceDocument.tsx. One 150 x 210 mm sheet (the
+   same paper as the delivery receipt); print uses `@page { size: 150mm 210mm }`
+   (InvoicePrint.tsx). Plain colours, no theme variables, so the paper looks the
+   same in dark mode. Signatures sit at the bottom of the sheet (margin-top: auto). */
+.ivp {
+  box-sizing: border-box;
+  width: 150mm;
+  min-height: 210mm;
+  margin: 0 auto;
+  padding: 9mm 9mm 8mm;
+  background: #fff;
+  color: #1a1a1a;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 11.5px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.12);
+}
+.ivp-pdf .ivp { box-shadow: none; }
+.ivp[dir="rtl"] { font-family: 'Noto Sans Arabic', 'IBM Plex Sans', sans-serif; font-size: 12px; }
+.ivp bdi[dir="ltr"] { unicode-bidi: isolate; }
+
+.ivp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 5mm; padding-bottom: 4mm; border-bottom: 2px solid #1a1a1a; }
+.ivp-brand { display: flex; align-items: center; gap: 3mm; min-width: 0; }
+.ivp-logo { height: 17mm; width: auto; flex: 0 0 auto; }
+.ivp-company { font-size: 1.35em; font-weight: 700; letter-spacing: 0.4px; margin-bottom: 0.2em; }
+.ivp-contact { font-size: 0.86em; color: #4a4740; overflow-wrap: anywhere; }
+.ivp-title-block { flex: 0 0 auto; text-align: end; }
+.ivp-title { font-family: Georgia, 'Times New Roman', serif; font-size: 1.75em; font-weight: 700; line-height: 1.1; margin-bottom: 0.45em; }
+.ivp[dir="rtl"] .ivp-title { font-family: inherit; }
+.ivp-meta { display: grid; grid-template-columns: auto auto; column-gap: 0.8em; row-gap: 0.15em; margin: 0; font-size: 0.92em; }
+.ivp-meta dt { color: #6b675e; text-align: start; }
+.ivp-meta dd { margin: 0; font-weight: 600; text-align: end; white-space: nowrap; }
+.ivp-ref { font-family: 'IBM Plex Mono', monospace; }
+
+.ivp-client { margin: 5mm 0 4mm; padding: 3mm 4mm; background: #f4f3ef; border-inline-start: 3px solid #1a1a1a; }
+.ivp-client-label { font-size: 0.8em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: #6b675e; }
+.ivp[dir="rtl"] .ivp-client-label { text-transform: none; letter-spacing: 0; }
+.ivp-client-name { font-size: 1.25em; font-weight: 700; overflow-wrap: anywhere; }
+.ivp-client-line { font-size: 0.92em; color: #3a3832; }
+
+.ivp-table { width: 100%; border-collapse: collapse; }
+.ivp-table th { background: #1a1a1a; color: #fff; font-size: 0.86em; font-weight: 600; padding: 0.55em 0.6em; text-align: start; }
+.ivp-table td { padding: 0.7em 0.6em; border-bottom: 1px solid #d9d6ce; vertical-align: top; overflow-wrap: anywhere; }
+.ivp-table tbody tr:nth-child(even) td { background: #faf9f6; }
+.ivp-table .ivp-c-no { width: 6%; text-align: center; color: #6b675e; }
+.ivp-table .ivp-c-num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.ivp-totals { align-self: flex-end; width: 58%; margin-top: 4mm; }
+.ivp-total-row { display: flex; justify-content: space-between; gap: 1em; padding: 0.35em 0.6em; font-variant-numeric: tabular-nums; }
+.ivp-total-row > span:last-child { white-space: nowrap; }
+.ivp-total { font-weight: 700; font-size: 1.1em; border-top: 1.5px solid #1a1a1a; }
+.ivp-paid { color: #1f6f4a; }
+.ivp-due { font-weight: 700; font-size: 1.15em; background: #f4f3ef; border-top: 1px solid #d9d6ce; }
+.ivp-due[data-owed] { color: #b3261e; }
+.ivp-status { margin-top: 0.6em; padding: 0.3em 0.6em; text-align: center; font-size: 0.86em; font-weight: 600; border: 1px solid currentColor; border-radius: 4px; }
+.ivp-status[data-status="owed"] { color: #b3261e; }
+.ivp-status[data-status="paid"], .ivp-status[data-status="overpaid"] { color: #1f6f4a; }
+
+.ivp-sigs { display: flex; gap: 10mm; margin-top: auto; padding-top: 8mm; }
+.ivp-sig { flex: 1 1 0; }
+.ivp-sig-line { position: relative; height: 16mm; border-bottom: 1px solid #1a1a1a; }
+/* Our signature, sitting on the line. Absolute so a missing image shifts nothing. */
+.ivp-sig-img { position: absolute; bottom: 0; inset-inline-start: 2mm; height: 18mm; width: auto; max-width: 100%; object-fit: contain; }
+.ivp-sig-label { margin-top: 0.35em; font-size: 0.86em; color: #4a4740; }
+
+@media print {
+  .ivp-print-shell { background: #fff !important; padding: 0 !important; }
+  .ivp { box-shadow: none; min-height: 0; height: 209mm; overflow: hidden; }
+}
 
 /* ── CLIENTS ── */
 .alert-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 10px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }

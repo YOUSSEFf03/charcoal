@@ -189,9 +189,9 @@ describe('DeliveryReceiptPrint company details', () => {
 describe('InvoicePrint languages', () => {
   const inv = (qs = '') => renderAt(`/invoice/inv-1${qs}`, '/invoice/:id', <InvoicePrint />)
 
-  it('no param: unchanged English, no dir/lang', () => {
+  it('no param: English 150 x 210 mm sheet, no dir/lang', () => {
     const { container } = inv()
-    const card = container.querySelector('.receipt') as HTMLElement
+    const card = container.querySelector('.ivp') as HTMLElement
     expect(card.hasAttribute('dir')).toBe(false)
     expect(card.hasAttribute('lang')).toBe(false)
     expect(within(card).getByText('Tax Invoice')).toBeTruthy()
@@ -200,12 +200,13 @@ describe('InvoicePrint languages', () => {
     expect(within(card).getByText('Acme Co')).toBeTruthy()
     expect(within(card).getByText('3 Aug 2026')).toBeTruthy()
     expect(within(card).getByText('20.00 USD')).toBeTruthy()
-    expect(card.querySelector('bdi')).toBeNull()
+    expect(card.querySelector('bdi[dir="ltr"]')).toBeNull()
+    expect(container.innerHTML).toContain('size: 150mm 210mm')
   })
 
   it('lang=ar: rtl, Arabic labels, nameAr, LTR-isolated numbers', () => {
     const { container } = inv('?lang=ar')
-    const card = container.querySelector('.receipt') as HTMLElement
+    const card = container.querySelector('.ivp') as HTMLElement
     expect(card.getAttribute('dir')).toBe('rtl')
     expect(card.getAttribute('lang')).toBe('ar')
     expect(within(card).getByText('فاتورة ضريبية')).toBeTruthy()
@@ -218,11 +219,11 @@ describe('InvoicePrint languages', () => {
 
   it('lang=ar: structured items, payment status, company address; missing phone/order/price left out', () => {
     const { container } = inv('?lang=ar')
-    const card = container.querySelector('.receipt') as HTMLElement
+    const card = container.querySelector('.ivp') as HTMLElement
     expect(within(card).getByText('رشعين - الطريق الرئيسي')).toBeTruthy()
     expect(within(card).getByText('البيان')).toBeTruthy()
     expect(within(card).getByText('5kg bag')).toBeTruthy()
-    expect(card.querySelector('.inv-item-meta')!.textContent).toBe('الكمية: 3 كيس')
+    expect(card.querySelector('tbody tr')!.textContent).toContain('3 كيس')
     expect(within(card).getByText('مبلغ مستحق على العميل')).toBeTruthy()
     expect(within(card).queryByText('الهاتف')).toBeNull()
     expect(within(card).queryByText('رقم الطلب')).toBeNull()
@@ -234,7 +235,7 @@ describe('InvoicePrint languages', () => {
     const user = userEvent.setup()
     const { container } = inv()
     await user.click(screen.getByRole('button', { name: 'العربية' }))
-    expect((container.querySelector('.receipt') as HTMLElement).getAttribute('dir')).toBe('rtl')
+    expect((container.querySelector('.ivp') as HTMLElement).getAttribute('dir')).toBe('rtl')
   })
 })
 

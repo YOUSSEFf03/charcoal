@@ -14,7 +14,7 @@ import { InvoiceDocument } from '../components/documents/InvoiceDocument'
  * Standalone printable invoice page.
  * Opened in a new tab from OrderDetail and ClientDetail via
  * <a href="/invoice/:id" target="_blank">.
- * No sidebar — full-page receipt layout optimised for window.print().
+ * No sidebar — one 150 x 210 mm sheet (InvoiceDocument), printed via window.print().
  *
  * Language: `/invoice/:id?lang=en|ar`. Absent or invalid => English (the
  * historical output, unchanged). `ar` renders the receipt card with
@@ -64,9 +64,9 @@ export default function InvoicePrint() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f5f5f5', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '32px 16px' }}>
+    <div className="ivp-print-shell" style={{ minHeight: '100vh', background: '#e9e8e4', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '28px 16px 60px' }}>
       {/* Print action bar — hidden when printing */}
-      <div className="no-print" style={{ width: '100%', maxWidth: 480, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, gap: 12, flexWrap: 'wrap' }}>
+      <div className="no-print" style={{ width: '100%', maxWidth: 567, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, gap: 12, flexWrap: 'wrap' }}>
         <div style={{ fontSize: 13, color: '#666' }}>
           Invoice&nbsp;<strong style={{ fontFamily: "'IBM Plex Mono', monospace" }} title={invoice.id}>{invoice.displayId ?? invoice.id}</strong>
         </div>
@@ -84,6 +84,7 @@ export default function InvoicePrint() {
       <InvoiceDocument invoice={invoice} lang={lang} company={toDocCompany(companyQ.data)} />
 
       <style>{`
+        @page { size: 150mm 210mm; margin: 0; }
         @media print {
           .no-print { display: none !important; }
           body { background: #fff; }

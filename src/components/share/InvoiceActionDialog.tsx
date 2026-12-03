@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DocumentActionDialog } from './DocumentActionDialog'
 import { invoiceQuery } from './documentQueries'
-import { InvoiceDocument } from '../documents/InvoiceDocument'
+import { InvoiceDocument, INVOICE_PAPER_WIDTH_MM } from '../documents/InvoiceDocument'
 import { loadDocCompany } from '../../lib/companyInfo'
 import { clientPhoneContacts } from '../../lib/share/contacts'
 import { openPrintRoute } from '../../lib/share/printRoute'
@@ -42,13 +42,10 @@ function Body({ open, onClose, invoiceId, displayId }: InvoiceActionDialogProps)
       loadDocCompany(),
     ])
     return renderElementToPdfFile(
-      <div style={{ padding: 24, display: 'flex', justifyContent: 'center' }}>
-        <div style={{ width: '100%', maxWidth: 380 }}>
-          <InvoiceDocument invoice={invoice} lang={lang} company={company} />
-        </div>
-      </div>,
+      <div className="ivp-pdf"><InvoiceDocument invoice={invoice} lang={lang} company={company} /></div>,
       `Invoice ${invoice.displayId ?? invoice.id}${lang === 'ar' ? ' (AR)' : ''}.pdf`,
-      { widthPx: 600 },
+      // 150mm = 567px: one 150 x 210 mm page, the same as the printed sheet.
+      { widthPx: 567, paperWidthMm: INVOICE_PAPER_WIDTH_MM },
     )
   }
 
