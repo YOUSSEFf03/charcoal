@@ -138,10 +138,21 @@ describe('Packing Session Detail — data correctness (unchanged by the layout f
   })
 })
 
+/** Day with two packed types: 1000 × 2kg Bag and 500 × the long-named bt3. */
+async function openTwoTypeDay(user: ReturnType<typeof userEvent.setup>) {
+  mockUsePackingSessions.mockReturnValue({
+    data: { data: [makeSession({ bagsOutput: [{ bagTypeId: 'bt1', qty: 1000 }, { bagTypeId: 'bt3', qty: 500 }] })], total: 1 },
+    isLoading: false,
+  })
+  render(<Packing />)
+  await user.click(screen.getByText('View packing history'))
+  await user.click(screen.getByText('1500 bags'))
+}
+
 describe('Packing Session Detail — long bag-type name handling (never overlaps the quantity)', () => {
   it('CASE 3/4 — a long bag-type name row uses the truncating name column, never letting the name and quantity share one unconstrained cell', async () => {
     const user = userEvent.setup()
-    await openDayDetail(user)
+    await openTwoTypeDay(user)
 
     const heading = screen.getByText('Bags by type')
     const section = within(heading.closest('.card') as HTMLElement)
@@ -150,7 +161,7 @@ describe('Packing Session Detail — long bag-type name handling (never overlaps
     // sibling in a separate grid cell, never sharing the name's box.
     expect(nameEl.className).toBe('btype-name')
     const row = nameEl.closest('.breakdown-row') as HTMLElement
-    const qtyEl = within(row).getByText('0', { selector: '.bqty' })
+    const qtyEl = within(row).getByText('500', { selector: '.bqty' })
     expect(row.contains(qtyEl)).toBe(true)
     expect(qtyEl.className).toContain('bqty')
     expect(qtyEl).not.toBe(nameEl)
@@ -158,7 +169,7 @@ describe('Packing Session Detail — long bag-type name handling (never overlaps
 
   it('CASE 5 — the full long name remains accessible via a title tooltip even though it visually truncates', async () => {
     const user = userEvent.setup()
-    await openDayDetail(user)
+    await openTwoTypeDay(user)
 
     const heading = screen.getByText('Bags by type')
     const section = within(heading.closest('.card') as HTMLElement)
@@ -167,7 +178,7 @@ describe('Packing Session Detail — long bag-type name handling (never overlaps
 
   it('the same long-name protection applies to the top summary cards (title tooltip present)', async () => {
     const user = userEvent.setup()
-    await openDayDetail(user)
+    await openTwoTypeDay(user)
     // Both the top summary card AND the "Bags by type" row carry a title
     // tooltip for this bag type — at least one (and no crash/overlap) proves
     // the protection is in place everywhere the long name appears.
@@ -176,34 +187,28 @@ describe('Packing Session Detail — long bag-type name handling (never overlaps
 })
 
 describe('Packing Session Detail — zero-quantity types (CASE 9)', () => {
-  it('a bag type with zero quantity that day still renders, marked with the dimming "zero" class', async () => {
+  it('a bag type not packed that day is hidden (no empty 0 rows or cards)', async () => {
     const user = userEvent.setup()
     await openDayDetail(user)
 
     const heading = screen.getByText('Bags by type')
     const section = within(heading.closest('.card') as HTMLElement)
-    const zeroRow = section.getByTitle('5kg Bag').closest('.breakdown-row') as HTMLElement
-    expect(zeroRow.className).toContain('zero')
-    expect(within(zeroRow).getByText('0')).toBeInTheDocument()
-
-    const packedRow = section.getByTitle('2kg Bag').closest('.breakdown-row') as HTMLElement
-    expect(packedRow.className).not.toContain('zero')
+    expect(screen.queryByTitle('5kg Bag')).toBeNull()
+    expect(section.getByTitle('2kg Bag')).toBeInTheDocument()
   })
 })
 
 describe('Packing Session Detail — progress bar proportionality (CASE 8)', () => {
-  it('the packed type\'s bar fills 100% (it is the day\'s max) and a zero-quantity type\'s bar fills 0%', async () => {
+  it('the day\'s biggest type fills 100% and a half-size type fills 50%', async () => {
     const user = userEvent.setup()
-    await openDayDetail(user)
+    await openTwoTypeDay(user)
 
     const heading = screen.getByText('Bags by type')
     const section = within(heading.closest('.card') as HTMLElement)
-    const packedRow = section.getByTitle('2kg Bag').closest('.breakdown-row') as HTMLElement
-    const zeroRow = section.getByTitle('5kg Bag').closest('.breakdown-row') as HTMLElement
-    const packedFill = packedRow.querySelector('.bfill') as HTMLElement
-    const zeroFill = zeroRow.querySelector('.bfill') as HTMLElement
-    expect(packedFill.style.width).toBe('100%')
-    expect(zeroFill.style.width).toBe('0%')
+    const bigRow = section.getByTitle('2kg Bag').closest('.breakdown-row') as HTMLElement
+    const halfRow = section.getByTitle(LONG_NAME).closest('.breakdown-row') as HTMLElement
+    expect((bigRow.querySelector('.bfill') as HTMLElement).style.width).toBe('100%')
+    expect((halfRow.querySelector('.bfill') as HTMLElement).style.width).toBe('50%')
   })
 })
 

@@ -1129,6 +1129,10 @@ export default function Packing() {
     const totalBags = sumBags(selDay.counts)
     const totalKg   = sumKg(selDay.counts)
     const maxCount  = Math.max(...selDay.counts, 1)
+    // Only the bag types actually packed that day — zero rows were just noise.
+    const usedTypes = TYPES
+      .map((t, i) => ({ t, i, qty: selDay.counts[i] || 0 }))
+      .filter((x) => x.qty > 0)
 
     return (
       <>
@@ -1143,11 +1147,11 @@ export default function Packing() {
         </div>
 
         <div className="detail-kpis">
-          {TYPES.map((t, i) => (
-            <div key={t.label} className={`dkc ${selDay.counts[i] > 0 ? 'green' : ''}`}>
+          {usedTypes.map(({ t, qty }) => (
+            <div key={t.label} className="dkc green">
               <div className="dklbl" title={t.label}>{t.label}</div>
-              <div className="dkv">{selDay.counts[i] || 0}</div>
-              <div className="dksub">{fmt((selDay.counts[i] || 0) * t.kg, 1)} kg</div>
+              <div className="dkv">{qty}</div>
+              <div className="dksub">{fmt(qty * t.kg, 1)} kg</div>
             </div>
           ))}
         </div>
@@ -1157,10 +1161,9 @@ export default function Packing() {
             <h3><i className="ti ti-chart-bar" style={{ fontSize: 16, color: 'var(--text2)' }} /> Bags by type</h3>
             <span style={{ fontSize: 12, color: 'var(--text3)', fontFamily: "'IBM Plex Mono',monospace" }}>how many of each bag size</span>
           </div>
-          {TYPES.map((t, i) => {
-            const qty = selDay.counts[i] || 0
+          {usedTypes.map(({ t, qty }) => {
             return (
-              <div key={t.label} className={`breakdown-row ${qty === 0 ? 'zero' : ''}`}>
+              <div key={t.label} className="breakdown-row">
                 <span className="btype" title={t.label}>
                   <span className="btype-name">{t.label}</span>
                   <small>· {t.ref}</small>
