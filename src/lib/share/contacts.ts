@@ -9,8 +9,10 @@ const PHONE_LABEL: Record<ClientPhone['label'], string> = {
 
 /**
  * Maps a client / fill-client's stored phones to dialog contacts, e.g.
- * { label: 'Ahmad', phone: '+961 70 000003' } — labelled with the client's name
- * when given (stored phones carry no name), else the phone type. Active numbers come first;
+ * { label: 'maria', phone: '03 513 684' }. The phone's label is free text on the
+ * client page and is often the person's name: that name is shown as is. Only the
+ * generic labels (mobile / office / whatsapp) fall back to the client's name when
+ * given, else the phone type. Active numbers come first;
  * deactivated ones stay selectable but are marked "(inactive)". Blank
  * numbers are dropped and duplicates collapsed.
  */
@@ -26,11 +28,19 @@ export function clientPhoneContacts(
     .map((p) => ({
       active: p.isActive !== false,
       contact: {
-        label: `${name || (PHONE_LABEL[p.label] ?? 'Phone')}${p.isActive === false ? ' (inactive)' : ''}`,
+        label: `${phoneName(p.label, name)}${p.isActive === false ? ' (inactive)' : ''}`,
         phone: p.number.trim(),
       },
     }))
   return [...rows.filter((r) => r.active), ...rows.filter((r) => !r.active)].map((r) => r.contact)
+}
+
+/** A phone's own name (custom label), else the client name, else the phone type. */
+function phoneName(label: string | null | undefined, clientName: string | undefined): string {
+  const own = label?.trim() ?? ''
+  const generic = own.toLowerCase() as ClientPhone['label']
+  if (own && !(generic in PHONE_LABEL)) return own
+  return clientName || PHONE_LABEL[generic] || 'Phone'
 }
 
 /** Maps a supplier's contact persons to dialog contacts, labelled with the person's name (and role). */

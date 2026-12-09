@@ -103,6 +103,18 @@ describe('contact helpers', () => {
     ])
   })
 
+  it("clientPhoneContacts shows each number's own name (custom label) instead of the client name", () => {
+    expect(clientPhoneContacts([
+      { number: '71960117', label: 'bendy' as never, isActive: true },
+      { number: '03513684', label: ' maria ' as never, isActive: true },
+      { number: '70 000 003', label: 'Mobile' as never, isActive: true },
+    ], 'bendy skandar')).toEqual([
+      { label: 'bendy', phone: '71960117' },
+      { label: 'maria', phone: '03513684' },
+      { label: 'bendy skandar', phone: '70 000 003' },
+    ])
+  })
+
   it('supplierContacts labels by person and role and skips contacts without a phone', () => {
     expect(supplierContacts([
       { name: 'Omar', role: 'sales', phone: ' 03 555 111 ' },
