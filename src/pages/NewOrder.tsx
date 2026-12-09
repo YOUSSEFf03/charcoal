@@ -198,6 +198,7 @@ export default function NewOrder() {
     // for multiple locations, every NEW order must pick one of its active
     // locations. Never shown/enforced for a single-location client.
     if (locationRequiredBlocked) { showToast(locationRequiredMessage); return }
+    if (orderDate && orderDate > toDateOnlyString(new Date())) { showToast('The order date cannot be in the future'); return }
 
     if (orderMode === 'bag') {
       const lines = bagLines.filter(l => l.bagTypeId && l.qty > 0)
@@ -215,6 +216,7 @@ export default function NewOrder() {
           notes: notes || null,
           ...(driverId ? { driverId } : {}),
           ...(locationId ? { locationId } : {}),
+          ...(orderDate ? { orderDate } : {}),
         },
         {
           onSuccess: (created) => navigate(navTo === 'detail' ? '/orders/' + created.id : '/orders'),
@@ -236,6 +238,7 @@ export default function NewOrder() {
           notes: notes || null,
           ...(driverId ? { driverId } : {}),
           ...(locationId ? { locationId } : {}),
+          ...(orderDate ? { orderDate } : {}),
           ...(firstLot?.supplier?.name ? { supplierName: firstLot.supplier.name } : {}),
         },
         {
@@ -363,7 +366,7 @@ export default function NewOrder() {
               <div className="grid-2c" style={{ marginTop: 12 }}>
                 <div className="field">
                   <label className="field-label">Order date</label>
-                  <input className="input" type="date" value={orderDate} onChange={e => setOrderDate(e.target.value)} />
+                  <input className="input" type="date" max={toDateOnlyString(new Date())} value={orderDate} onChange={e => setOrderDate(e.target.value)} />
                 </div>
               </div>
             </div>

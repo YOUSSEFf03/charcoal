@@ -257,6 +257,33 @@ describe('OrdersService', () => {
       };
     }
 
+    it('an order dated earlier gets its stock exit and invoice moved to that day', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-11-30T12:00:00Z'));
+      try {
+        mockPrisma.clientOrder.findUnique.mockResolvedValue({
+          ...noShipOrder('bt-1', '100', '10', 'delivered'), displayId: 'SO-9', createdAt: new Date('2026-11-20T08:00:00Z'),
+        });
+        // already delivered → fast path, then still no re-dating (nothing new was stamped)
+        const spy = jest.spyOn(service, 'changeDate').mockResolvedValue({ id: orderId } as any);
+        await service.markDelivered(orderId, clerkUserId);
+        expect(spy).not.toHaveBeenCalled();
+
+        mockPrisma.clientOrder.findUnique.mockResolvedValue({
+          ...noShipOrder('bt-1', '100', '10'), displayId: 'SO-9', createdAt: new Date('2026-11-20T08:00:00Z'),
+        });
+        const tx = makeDeliveryTx(
+          [{ id: 'ps-1', bagTypeId: 'bt-1', quantity: 100, reservedQuantity: 0, createdAt: new Date('2024-01-01') }], [], [],
+        );
+        mockPrisma.$transaction.mockImplementation(async (cb: any) => cb(tx));
+        await service.markDelivered(orderId, clerkUserId);
+        expect(mockInvoices.createFromOrder).toHaveBeenCalledWith(orderId, undefined, true);
+        expect(spy).toHaveBeenCalledWith(orderId, '2026-11-20', clerkUserId);
+        spy.mockRestore();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     // -----------------------------------------------------------------------
     // BUG fix (Order→Sale stock desync): markDelivered() must actually drain
     // packed stock through ShipmentsService.drainShipment() — the same logic
@@ -758,6 +785,37 @@ describe('OrdersService', () => {
       pricePerBag: '850.00',
       currency: 'USD',
     };
+
+    describe('orderDate', () => {
+      beforeEach(() => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-11-30T12:00:00Z')); // 14:00 Beirut
+        mockPrisma.user.findUnique.mockResolvedValue(dbUser);
+        mockPrisma.client.findUnique.mockResolvedValue({
+          id: 'client-1', currency: 'USD', lastOrderDate: new Date('2026-11-28T10:00:00Z'), avgOrderDays: null,
+        });
+        mockPrisma.clientOrder.create.mockResolvedValue({ id: 'o' });
+        mockPrisma.client.update.mockResolvedValue({});
+      });
+      afterEach(() => { jest.useRealTimers(); });
+
+      it('saves an earlier order date on that day, at the current time of day', async () => {
+        await service.create({ ...baseDto, orderDate: '2026-11-20' } as CreateOrderDto, userId);
+        expect(mockPrisma.clientOrder.create.mock.calls[0][0].data.createdAt).toEqual(new Date('2026-11-20T12:00:00Z'));
+        // Older than the client's last order: lastOrderDate / avgOrderDays untouched.
+        expect(mockPrisma.client.update.mock.calls[0][0].data).toEqual({});
+      });
+
+      it("today's date is saved as now", async () => {
+        await service.create({ ...baseDto, orderDate: '2026-11-30' } as CreateOrderDto, userId);
+        expect(mockPrisma.clientOrder.create.mock.calls[0][0].data.createdAt).toEqual(new Date('2026-11-30T12:00:00Z'));
+        expect(mockPrisma.client.update.mock.calls[0][0].data.lastOrderDate).toEqual(new Date('2026-11-30T12:00:00Z'));
+      });
+
+      it.each(['2026-12-01', '2026-02-31', '2020-01-01'])('rejects order date "%s"', async (orderDate) => {
+        await expect(service.create({ ...baseDto, orderDate } as CreateOrderDto, userId)).rejects.toThrow(BadRequestException);
+        expect(mockPrisma.clientOrder.create).not.toHaveBeenCalled();
+      });
+    });
 
     it('successful creation: passes through all provided fields and returns the created order', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(dbUser);
@@ -1878,10 +1936,10 @@ describe('OrdersService', () => {
       expect(mockWeekly.refreshClientWeeks).not.toHaveBeenCalled();
     });
 
-    it.each(['draft', 'confirmed', 'partially_delivered'])('rejects a %s order', async (status) => {
+    it.each(['draft', 'confirmed', 'partially_delivered'])('also changes the date of a %s order', async (status) => {
       const tx = makeTx(status);
-      await expect(service.changeDate('o1', '2026-11-26', 'u')).rejects.toThrow(ConflictException);
-      expect(tx.clientOrder.update).not.toHaveBeenCalled();
+      await service.changeDate('o1', '2026-11-26', 'u');
+      expect(tx.clientOrder.update.mock.calls[0][0].data).toEqual({ createdAt: new Date('2026-11-26T15:18:06.088Z') });
     });
 
     it('rejects an unknown order', async () => {

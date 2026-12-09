@@ -397,13 +397,21 @@ export default function EditOrder() {
               <div className="grid-2c" style={{ marginTop: 12 }}>
                 <div className="field">
                   <label className="field-label" htmlFor="edit-order-date">Order date</label>
-                  <input
-                    id="edit-order-date"
-                    className="input"
-                    value={formatDate(order.createdAt)}
-                    readOnly
-                    title="After delivery, use Change date on the order page"
-                  />
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      id="edit-order-date"
+                      className="input"
+                      value={formatDate(order.createdAt)}
+                      readOnly
+                    />
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => navigate(`/orders/${order.id}?changeDate=1`)}
+                    >
+                      Change date
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

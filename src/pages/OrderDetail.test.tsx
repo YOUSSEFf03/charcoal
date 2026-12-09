@@ -107,9 +107,9 @@ beforeEach(() => {
 })
 
 describe('OrderDetail — change date', () => {
-  it('is not offered before delivery', () => {
+  it('is offered before delivery too', () => {
     renderOrderDetail()
-    expect(screen.queryByRole('button', { name: 'Change date' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Change date' })).toBeInTheDocument()
   })
 
   it('saves the new date for a delivered order and shows a server error in the dialog', async () => {

@@ -1,4 +1,5 @@
 import {
+  Matches,
   IsEnum,
   IsNotEmpty,
   IsNumberString,
@@ -68,4 +69,9 @@ export class CreateOrderDto {
   @IsOptional()
   @IsUUID('all')
   locationId?: string;
+
+  @ApiProperty({ description: 'Order date, YYYY-MM-DD (Beirut). Omitted = now. Not in the future, max one year back.', required: false, example: '2026-11-26' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'orderDate must be YYYY-MM-DD' })
+  orderDate?: string;
 }

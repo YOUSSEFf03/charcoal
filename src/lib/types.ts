@@ -1049,6 +1049,9 @@ export interface CreateOrderDto {
   /** Client location/branch UUID (optional — must belong to the client and
    *  be active). Never used for Warehouse/Walk-in Sales. */
   locationId?: string | null;
+  /** Order date YYYY-MM-DD (Beirut); omitted = now. The stock exit and
+   *  invoice get the same day when the order is delivered. */
+  orderDate?: string;
 }
 
 /**

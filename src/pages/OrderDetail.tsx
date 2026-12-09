@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import Topbar from '../components/layout/Topbar'
 import { useOrder, useDeleteOrder, useMarkOrderDelivered, useGenerateOrderInvoice, useChangeOrderDate } from '../hooks/useOrders'
 import { useBagTypes } from '../hooks/useBagTypes'
@@ -49,6 +49,14 @@ export default function OrderDetail() {
   // null = dialog closed; otherwise the date being picked (YYYY-MM-DD)
   const [newDate, setNewDate] = useState<string | null>(null)
   const [dateError, setDateError] = useState('')
+  // ?changeDate=1 (link from the Edit page) opens the Change date dialog once.
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    if (!order || searchParams.get('changeDate') !== '1') return
+    setDateError('')
+    setNewDate(toDateOnlyString(new Date(order.createdAt)))
+    setSearchParams({}, { replace: true })
+  }, [order, searchParams, setSearchParams])
   function showToast(msg: string) {
     setToast(msg)
     setTimeout(() => setToast(''), 2800)
@@ -184,9 +192,7 @@ export default function OrderDetail() {
             <div className="page-header-meta">
               <span className="meta-row"><i className="ti ti-users" /> <Link to={`/clients/${order.clientId}`} style={{ color: 'inherit' }}>{order.client.name}</Link></span>
               <span className="meta-row"><i className="ti ti-calendar" /> created {new Date(order.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                {['delivered', 'invoiced', 'paid'].includes(order.status) && (
-                  <button className="card-action" style={{ marginLeft: 6 }} onClick={openDateDialog}>Change date</button>
-                )}
+                <button className="card-action" style={{ marginLeft: 6 }} onClick={openDateDialog}>Change date</button>
               </span>
               <span className="meta-row"><i className="ti ti-currency-dollar" /> {order.currency}</span>
               <span className="meta-row"><i className="ti ti-package" /> {order.charcoalType} · {order.grade}{order.supplierName ? ` · ${order.supplierName}` : ''}</span>

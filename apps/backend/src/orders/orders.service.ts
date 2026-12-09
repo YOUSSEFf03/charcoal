@@ -270,10 +270,19 @@ export class OrdersService {
       await this.validateLocation(dto.clientId, dto.locationId);
     }
 
-    // Compute avgOrderDays update
-    const today = new Date();
+    // Order date picked on the form (YYYY-MM-DD, Beirut). An earlier day keeps
+    // the current time of day on that day; markDelivered() later moves the
+    // stock exit and invoice onto the same day.
+    const now = new Date();
+    const orderDay = dto.orderDate ? this.validateOrderDay(dto.orderDate) : businessToday(now);
+    const createdAt = orderDay === businessToday(now) ? now : moveToDay(now, orderDay, now);
+
+    // Compute avgOrderDays update (skipped for an order dated before the
+    // client's last one: it is not a new gap between orders).
+    const today = createdAt;
+    const isLatest = !client.lastOrderDate || today >= client.lastOrderDate;
     let newAvgOrderDays: number | null = null;
-    if (client.lastOrderDate) {
+    if (client.lastOrderDate && isLatest) {
       const daysDiff = Math.floor(
         (today.getTime() - client.lastOrderDate.getTime()) /
           (1000 * 60 * 60 * 24),
@@ -299,6 +308,7 @@ export class OrdersService {
           pricePerBag: dto.pricePerBag,
           currency: dto.currency,
           createdById: user.id,
+          ...(dto.orderDate ? { createdAt } : {}),
           ...(dto.notes ? { notes: dto.notes } : {}),
           ...(dto.driverId ? { driverId: dto.driverId } : {}),
           ...(dto.supplierName ? { supplierName: dto.supplierName } : {}),
@@ -313,7 +323,7 @@ export class OrdersService {
       this.prisma.client.update({
         where: { id: dto.clientId },
         data: {
-          lastOrderDate: today,
+          ...(isLatest ? { lastOrderDate: today } : {}),
           ...(newAvgOrderDays !== null
             ? { avgOrderDays: newAvgOrderDays.toFixed(2) }
             : {}),
@@ -621,6 +631,17 @@ export class OrdersService {
     // because a concurrent request already delivered this order.
     await this.invoices.createFromOrder(id, undefined, true);
 
+    // Order entered with an earlier date: the stock exit and invoice were just
+    // stamped "now" — put them on the order's own day (same as Change date).
+    const orderDay = order.createdAt ? businessToday(order.createdAt) : null;
+    if (orderDay && orderDay < businessToday(new Date())) {
+      try {
+        return await this.changeDate(id, orderDay, userId);
+      } catch (e) {
+        this.logger.error(`Order ${order.displayId ?? id} delivered but could not be dated ${orderDay}: ${(e as Error).message}`);
+      }
+    }
+
     return updatedOrder;
   }
 
@@ -643,17 +664,9 @@ export class OrdersService {
    * @param userId - Clerk user ID, for the log line only
    */
   async changeDate(id: string, date: string, userId: string) {
-    const invalid = (message: string) =>
-      new BadRequestException({ message, error: message, code: 'VALIDATION_ERROR' });
-
+    this.validateOrderDay(date);
     const parsed = new Date(`${date}T00:00:00Z`);
-    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
-      throw invalid('Invalid date');
-    }
     const now = new Date();
-    const today = businessToday(now);
-    if (date > today) throw invalid('Order date cannot be in the future');
-    if (date < addDays(today, -MAX_BACKDATE_DAYS)) throw invalid('Order date is more than one year ago');
 
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT id FROM "client_orders" WHERE id = ${id} FOR UPDATE`);
@@ -664,9 +677,8 @@ export class OrdersService {
       if (!order) {
         throw new NotFoundException({ error: 'Order not found', code: 'NOT_FOUND' });
       }
-      if (!['delivered', 'invoiced', 'paid'].includes(order.status)) {
-        throw new ConflictException({ error: "Only a delivered order's date can be changed", code: 'CONFLICT' });
-      }
+      // Any status: before delivery only the order moves (no exit/invoice yet),
+      // and markDelivered() then dates the exit and invoice on this day.
 
       const updated = await tx.clientOrder.update({
         where: { id },
@@ -698,6 +710,24 @@ export class OrdersService {
       );
       return updated;
     }, { timeout: 15_000, maxWait: 5_000 });
+  }
+
+  /**
+   * Check an order day (YYYY-MM-DD, Beirut): a real date, not in the future,
+   * at most a year back. Returns it unchanged.
+   * @throws BadRequestException (VALIDATION_ERROR)
+   */
+  private validateOrderDay(date: string): string {
+    const invalid = (message: string) =>
+      new BadRequestException({ message, error: message, code: 'VALIDATION_ERROR' });
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+      throw invalid('Invalid date');
+    }
+    const today = businessToday(new Date());
+    if (date > today) throw invalid('Order date cannot be in the future');
+    if (date < addDays(today, -MAX_BACKDATE_DAYS)) throw invalid('Order date is more than one year ago');
+    return date;
   }
 
   /**
