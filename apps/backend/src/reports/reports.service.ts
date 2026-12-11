@@ -1669,6 +1669,210 @@ export class ReportsService {
   }
 
   /**
+   * Company statement of account (Dashboard -> "Statement of account", 2026-12-11):
+   * every client's sales (invoices, opening balances, fill pickups) and payments in one
+   * chronological list, plus anonymous walk-in cash sales. Uses exactly the same filters and
+   * dates as getClientLedger(), so the running balance is the total all clients owe
+   * (sum of every client's statement balance). A walk-in sale is paid on the spot: it is
+   * shown with the same amount as debit and credit, so it never moves the balance.
+   */
+  async getCompanyLedger(filters: { dateFrom?: string; dateTo?: string }) {
+    const dateFilter = buildDateFilter(filters.dateFrom, filters.dateTo);
+
+    let openingBalance = new Decimal(0);
+    if (dateFilter?.gte) {
+      const [priorGoLive, priorInv, priorFillPickups, priorPay] = await Promise.all([
+        this.prisma.clientOpeningBalance.aggregate({
+          where: { date: { lt: dateFilter.gte } },
+          _sum: { amount: true },
+        }),
+        this.prisma.invoice.aggregate({
+          where: { status: { notIn: ['draft', 'cancelled'] }, issuedAt: { lt: dateFilter.gte } },
+          _sum: { total: true },
+        }),
+        this.prisma.stockExit.aggregate({
+          where: {
+            clientId: { not: null },
+            exitType: 'client_bags_fill',
+            amount: { not: null },
+            date: { lt: dateFilter.gte },
+          },
+          _sum: { amount: true },
+        }),
+        this.prisma.payment.aggregate({
+          where: { date: { lt: dateFilter.gte } },
+          _sum: { amount: true },
+        }),
+      ]);
+      openingBalance = openingBalance
+        .plus(new Decimal(priorGoLive._sum.amount?.toString() ?? '0'))
+        .plus(new Decimal(priorInv._sum.total?.toString() ?? '0'))
+        .plus(new Decimal(priorFillPickups._sum.amount?.toString() ?? '0'))
+        .minus(new Decimal(priorPay._sum.amount?.toString() ?? '0'));
+    }
+
+    const plainDate = dateFilter ? { date: { gte: dateFilter.gte, lte: dateFilter.lte } } : {};
+    const [goLives, invoices, fillPickups, payments, walkIns] = await Promise.all([
+      this.prisma.clientOpeningBalance.findMany({
+        where: plainDate,
+        select: { id: true, amount: true, date: true, notes: true, createdAt: true, client: { select: { id: true, name: true } } },
+      }),
+      this.prisma.invoice.findMany({
+        where: {
+          status: { notIn: ['draft', 'cancelled'] },
+          ...(dateFilter ? { issuedAt: { gte: dateFilter.businessGte, lt: dateFilter.businessLt } } : {}),
+        },
+        select: {
+          id: true, displayId: true, issuedAt: true, createdAt: true, total: true, source: true,
+          lines: true, status: true, orderId: true,
+          client: { select: { id: true, name: true } },
+          order: { select: { displayId: true, charcoalType: true, location: { select: { name: true } } } },
+        },
+      }),
+      this.prisma.stockExit.findMany({
+        where: { clientId: { not: null }, exitType: 'client_bags_fill', amount: { not: null }, ...plainDate },
+        select: { id: true, date: true, amount: true, reason: true, createdAt: true, client: { select: { id: true, name: true } } },
+      }),
+      this.prisma.payment.findMany({
+        where: plainDate,
+        select: {
+          id: true, displayId: true, date: true, amount: true, method: true, createdAt: true, receiverName: true,
+          client: { select: { id: true, name: true } },
+        },
+      }),
+      this.prisma.stockExit.findMany({
+        where: { exitType: 'walk_in', clientId: null, amount: { not: null }, ...plainDate },
+        select: {
+          id: true, date: true, amount: true, quantity: true, kgQuantity: true, collectedBy: true, createdAt: true,
+          bagType: { select: { name: true } },
+          lot: { select: { charcoalType: true } },
+        },
+      }),
+    ]);
+
+    type Row = {
+      date: Date;
+      createdAt: Date;
+      order: number; // same-day tie-break: opening 0, sales 1, walk-in 2, payments 3
+      type: 'opening_balance' | 'invoice' | 'fill_pickup' | 'payment' | 'walk_in';
+      reference: string;
+      displayId: string | null;
+      orderId: string | null;
+      clientId: string | null;
+      clientName: string | null;
+      description: string;
+      product: string | null;
+      debit: Decimal;
+      credit: Decimal;
+      status?: string;
+    };
+    const asDate = (d: Date | string) => (d instanceof Date ? d : new Date(d));
+    const kgText = (kg: unknown) => {
+      const n = Number(kg?.toString() ?? '');
+      return Number.isFinite(n) ? `${n.toLocaleString('en-US', { maximumFractionDigits: 3 })} kg` : '';
+    };
+
+    const rows: Row[] = [
+      ...goLives.map((g): Row => {
+        const amt = new Decimal(g.amount.toString());
+        return {
+          date: asDate(g.date), createdAt: g.createdAt, order: 0, type: 'opening_balance', reference: g.id,
+          displayId: null, orderId: null, clientId: g.client.id, clientName: g.client.name,
+          description: g.notes ? `Opening balance (carried forward) · ${g.notes}` : 'Opening balance (carried forward)',
+          product: null,
+          debit: amt.gt(0) ? amt : new Decimal(0),
+          credit: amt.lt(0) ? amt.abs() : new Decimal(0),
+        };
+      }),
+      ...invoices.map((inv): Row => ({
+        date: inv.issuedAt ?? inv.createdAt, createdAt: inv.createdAt, order: 1, type: 'invoice', reference: inv.id,
+        displayId: inv.order?.displayId ?? inv.displayId, orderId: inv.orderId,
+        clientId: inv.client.id, clientName: inv.client.name,
+        description: this.buildInvoiceDescription(inv.source as string | null, (inv.lines ?? []) as any[], inv.order?.location?.name ?? null),
+        product: this.invoiceProduct((inv.lines ?? []) as any[], inv.order?.charcoalType ?? null),
+        debit: new Decimal(inv.total.toString()), credit: new Decimal(0), status: inv.status as string,
+      })),
+      ...fillPickups.map((e): Row => ({
+        date: asDate(e.date), createdAt: e.createdAt, order: 1, type: 'fill_pickup', reference: e.id,
+        displayId: null, orderId: null, clientId: e.client!.id, clientName: e.client!.name,
+        description: this.buildFillPickupDescription(e.reason), product: null,
+        debit: new Decimal(e.amount!.toString()), credit: new Decimal(0),
+      })),
+      ...walkIns.map((e): Row => {
+        const amt = new Decimal(e.amount!.toString());
+        const product = e.bagType?.name ?? e.lot?.charcoalType ?? null;
+        const qty = e.quantity != null ? `${e.quantity} bag${e.quantity === 1 ? '' : 's'}` : kgText(e.kgQuantity);
+        return {
+          date: asDate(e.date), createdAt: e.createdAt, order: 2, type: 'walk_in', reference: e.id,
+          displayId: null, orderId: null, clientId: null, clientName: null,
+          description: ['Walk-in cash sale', [qty, product].filter(Boolean).join(' '), e.collectedBy ? `taken by ${e.collectedBy}` : '']
+            .filter(Boolean).join(' · '),
+          product, debit: amt, credit: amt,
+        };
+      }),
+      ...payments.map((p): Row => ({
+        date: asDate(p.date), createdAt: p.createdAt, order: 3, type: 'payment', reference: p.id,
+        displayId: p.displayId, orderId: null, clientId: p.client.id, clientName: p.client.name,
+        description: this.buildPaymentDescription(p.method as string) + (p.receiverName ? ` · received by ${p.receiverName}` : ''),
+        product: null, debit: new Decimal(0), credit: new Decimal(p.amount.toString()),
+      })),
+    ];
+
+    // Calendar day first (invoice issuedAt is a timestamp, the others are plain dates),
+    // then opening -> sales -> walk-ins -> payments, then entry time.
+    const beirutDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: BUSINESS_TIMEZONE }).format(d);
+    const dayKey = (r: Row) => (r.type === 'invoice' ? beirutDay(r.date) : r.date.toISOString().slice(0, 10));
+    rows.sort((a, b) => {
+      const da = dayKey(a), db = dayKey(b);
+      if (da !== db) return da < db ? -1 : 1;
+      if (a.order !== b.order) return a.order - b.order;
+      return a.createdAt.getTime() - b.createdAt.getTime();
+    });
+
+    let running = new Decimal(openingBalance);
+    let totalDebit = new Decimal(0);
+    let totalCredit = new Decimal(0);
+    let walkInTotal = new Decimal(0);
+    const entries = rows.map((r) => {
+      running = running.plus(r.debit).minus(r.credit);
+      if (r.type === 'walk_in') {
+        walkInTotal = walkInTotal.plus(r.debit);
+      } else {
+        totalDebit = totalDebit.plus(r.debit);
+        totalCredit = totalCredit.plus(r.credit);
+      }
+      return {
+        date: dayKey(r),
+        enteredAt: r.createdAt,
+        type: r.type,
+        reference: r.reference,
+        displayId: r.displayId,
+        orderId: r.orderId,
+        clientId: r.clientId,
+        clientName: r.clientName,
+        description: r.description,
+        product: r.product,
+        debit: r.debit.toFixed(2),
+        credit: r.credit.toFixed(2),
+        runningBalance: running.toFixed(2),
+        ...(r.status ? { status: r.status } : {}),
+      };
+    });
+
+    return {
+      currency: 'USD',
+      dateFrom: filters.dateFrom ?? null,
+      dateTo: filters.dateTo ?? null,
+      openingBalance: openingBalance.toFixed(2),
+      totalSales: totalDebit.toFixed(2),
+      totalPayments: totalCredit.toFixed(2),
+      walkInCash: walkInTotal.toFixed(2),
+      balance: running.toFixed(2),
+      entries,
+    };
+  }
+
+  /**
    * Supplier ledger (Supplier Statement of Account) — chronological purchase/payment
    * list with running balance. Mirrors getClientLedger()'s architecture and
    * tie-breaking behavior.

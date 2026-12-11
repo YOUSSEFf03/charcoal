@@ -226,6 +226,50 @@ export function useClientLedger(clientId: string, params?: ClientLedgerQuery) {
   })
 }
 
+/** One line of the company Statement of Account (all clients). */
+export interface CompanyLedgerEntry {
+  date: string
+  enteredAt: string
+  type: 'opening_balance' | 'invoice' | 'fill_pickup' | 'payment' | 'walk_in'
+  reference: string
+  displayId: string | null
+  orderId: string | null
+  clientId: string | null
+  clientName: string | null
+  description: string
+  product: string | null
+  debit: string
+  credit: string
+  runningBalance: string
+  status?: string
+}
+
+export interface CompanyLedger {
+  currency: 'USD'
+  dateFrom: string | null
+  dateTo: string | null
+  openingBalance: string
+  totalSales: string
+  totalPayments: string
+  walkInCash: string
+  balance: string
+  entries: CompanyLedgerEntry[]
+}
+
+/**
+ * Company Statement of Account — every client's sales and payments plus walk-in
+ * cash sales in one list. GET /reports/company-ledger (owner, accountant).
+ */
+export function useCompanyLedger(params: { dateFrom: string; dateTo: string }) {
+  return useQuery({
+    queryKey: ['reports', 'company-ledger', params],
+    queryFn: async () => {
+      const res = await api.get<CompanyLedger>('/reports/company-ledger', { params })
+      return res.data
+    },
+  })
+}
+
 /**
  * Supplier ledger (Supplier Statement of Account) — chronological purchase/payment
  * list with running balance. Mirrors useClientLedger().

@@ -77,6 +77,7 @@ function ActivityRow({ item, padding }: { item: ActivityItem; padding?: string }
 
 export default function Dashboard() {
   const navigate = useNavigate()
+  const me = useMe().data
   const [notifOpen, setNotifOpen] = useState(false)
   const [logsOpen, setLogsOpen] = useState(false)
   const [payOpen, setPayOpen] = useState(false)
@@ -207,6 +208,9 @@ export default function Dashboard() {
           {new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         </span>
         <button className="btn" onClick={() => setNotifOpen(true)}><i className="ti ti-bell" style={{ fontSize: 15 }} /></button>
+        {(me?.role === 'owner' || me?.role === 'accountant') && (
+          <button className="btn" onClick={() => navigate('/statement')}><i className="ti ti-file-text" style={{ fontSize: 15 }} /> Statement of account</button>
+        )}
         <button className="btn" onClick={() => navigate('/orders')}><i className="ti ti-plus" style={{ fontSize: 15 }} /> New order</button>
         <button className="btn primary" onClick={() => navigate('/containers')}><i className="ti ti-ship" style={{ fontSize: 15 }} /> Add container</button>
       </Topbar>

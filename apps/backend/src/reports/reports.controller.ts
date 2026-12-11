@@ -166,6 +166,21 @@ export class ReportsController {
   }
 
   /**
+   * Company statement of account — every client's sales and payments plus walk-in cash
+   * sales, with the running total owed by all clients. Owner and accountant only.
+   */
+  @ApiOperation({ summary: 'Company statement of account (all clients)' })
+  @ApiResponse({ status: 200, description: 'Ledger entries with running total receivable' })
+  @Roles('owner', 'accountant')
+  @Get('company-ledger')
+  getCompanyLedger(
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
+  ) {
+    return this.reportsService.getCompanyLedger({ dateFrom, dateTo });
+  }
+
+  /**
    * Supplier ledger (Supplier Statement of Account) — owner, accountant only.
    * Narrower than client-ledger's role set (no sales_rep) because this exposes
    * supplier cost data (pricePerTon), which CONSTRAINT 12 already treats as
