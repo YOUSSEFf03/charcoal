@@ -92,6 +92,7 @@ export default function Sidebar() {
         <NavItem to="/fill-clients" icon="ti-stack-2" label="Fill clients" prefix />
         <NavItem to="/orders" icon="ti-file-invoice" label="Orders" prefix />
         <NavItem to="/warehouse-sales" icon="ti-cash-register" label="Warehouse sales" />
+        <NavItem to="/prospects" icon="ti-map-pin" label="Prospects" />
       </div>
 
       {/* Finance */}

@@ -30,6 +30,7 @@ import NewContainer from './pages/NewContainer'
 import SupplierDetail from './pages/SupplierDetail'
 import Balances from './pages/Balances'
 import WeeklyBalances from './pages/WeeklyBalances'
+import Prospects from './pages/Prospects'
 import Payment from './pages/Payment'
 import FillClients from './pages/FillClients'
 import FillClientDetail from './pages/FillClientDetail'
@@ -127,6 +128,7 @@ export default function App() {
           {/* Finance */}
           <Route path="/balances" element={<Guard><Balances /></Guard>} />
           <Route path="/weekly-balances" element={<Guard allowedRoles={['owner', 'accountant', 'sales_rep']}><WeeklyBalances /></Guard>} />
+          <Route path="/prospects" element={<Guard allowedRoles={['owner', 'accountant', 'sales_rep']}><Prospects /></Guard>} />
           <Route path="/cash-handover" element={<Guard><CashHandover /></Guard>} />
           {/* Matches backend GeneralExpensesController's @Roles('owner', 'accountant') */}
           <Route path="/expenses" element={<Guard allowedRoles={['owner', 'accountant']}><Expenses /></Guard>} />

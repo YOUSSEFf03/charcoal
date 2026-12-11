@@ -1549,3 +1549,66 @@ model CashHolder {
 
   @@map("cash_holders")
 }
+
+/// Prospects (2026-12-11): places the salespeople should visit to try to sell.
+/// Separate from Client on purpose: no balance, no orders. `status` is one of
+/// to_visit | visited | interested | not_interested | became_client.
+model Prospect {
+  id           String              @id @default(uuid())
+  name         String
+  type         String?
+  area         String?
+  contact      String?
+  phone        String?
+  assignedTo   String?
+  status       String              @default("to_visit")
+  nextVisit    DateTime?           @db.Date
+  notes        String?
+  /// The daily suggestion this prospect was added from, if any.
+  suggestionId String?             @unique
+  suggestion   ProspectSuggestion? @relation(fields: [suggestionId], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  visits       ProspectVisit[]
+
+  @@map("prospects")
+}
+
+/// One visit to a prospect: when, who went, the result and what happened.
+model ProspectVisit {
+  id         String   @id @default(uuid())
+  prospectId String
+  prospect   Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  date       DateTime @db.Date
+  by         String?
+  status     String
+  notes      String?
+  createdAt  DateTime @default(now())
+
+  @@index([prospectId])
+  @@map("prospect_visits")
+}
+
+/// A place found by the daily research (Claude on the server, see
+/// /usr/local/bin/prospect-research.sh). `state`: new | added | client |
+/// dismissed. Rows are never deleted, so the research never suggests the same
+/// place twice.
+model ProspectSuggestion {
+  id        String    @id @default(uuid())
+  name      String
+  type      String?
+  area      String?
+  address   String?
+  phone     String?
+  mapsUrl   String?
+  source    String?
+  why       String?
+  day       DateTime  @db.Date
+  state     String    @default("new")
+  decidedAt DateTime?
+  createdAt DateTime  @default(now())
+  prospect  Prospect?
+
+  @@index([day])
+  @@map("prospect_suggestions")
+}

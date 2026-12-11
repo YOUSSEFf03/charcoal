@@ -44,6 +44,7 @@ import { TranslationModule } from './translation/translation.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { MobileModule } from './mobile/mobile.module';
 import { WhatsAppShareModule } from './whatsapp-share/whatsapp-share.module';
+import { ProspectsModule } from './prospects/prospects.module';
 
 @Module({
   imports: [
@@ -91,6 +92,7 @@ import { WhatsAppShareModule } from './whatsapp-share/whatsapp-share.module';
     NotificationsModule,
     MobileModule,
     WhatsAppShareModule,
+    ProspectsModule,
   ],
   controllers: [HealthController],
   providers: [
