@@ -84,3 +84,26 @@ export function useCreatePayment() {
     },
   })
 }
+
+/**
+ * Every client payment dated in [dateFrom, dateTo] (YYYY-MM-DD, both included),
+ * newest first. Walks all pages (the API caps a page at 100), so the
+ * Dashboard payments table never silently drops rows.
+ * GET /payments?dateFrom&dateTo&page&limit=100
+ */
+export function useAllPaymentsInRange(range: { dateFrom: string; dateTo: string }) {
+  return useQuery({
+    queryKey: ['payments', 'range', range.dateFrom, range.dateTo],
+    queryFn: async () => {
+      const all: Payment[] = []
+      for (let page = 1; page <= 50; page++) {
+        const res = await api.get<PaginatedResponse<Payment>>('/payments', {
+          params: { dateFrom: range.dateFrom, dateTo: range.dateTo, page, limit: 100, sortBy: 'date', sortOrder: 'desc' },
+        })
+        all.push(...res.data.data)
+        if (res.data.data.length < 100 || all.length >= res.data.total) break
+      }
+      return all
+    },
+  })
+}

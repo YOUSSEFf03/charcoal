@@ -1308,6 +1308,8 @@ export interface Payment {
   id: string;
   displayId?: string; // human-readable reference code, e.g. "RV-0001"
   clientId: string;
+  /** id/name — returned by GET /payments (list). */
+  client?: { id: string; name: string };
   invoiceId: string | null;
   amount: string; // Decimal
   currency: Currency;
@@ -1323,7 +1325,7 @@ export interface Payment {
    * both GET /payments (list) and GET /payments/:id. Prefer this over the
    * denormalized receiverName string, which is only a display fallback. */
   receiver?: { id: string; name: string } | null;
-  /** Only present on GET /payments/:id. How this payment's amount was actually applied across invoice(s). */
+  /** On GET /payments/:id and GET /payments (list). How this payment's amount was actually applied across invoice(s). */
   allocations?: { id: string; amount: string; invoiceId: string; invoice: { id: string; displayId: string | null } }[];
   createdAt: string;
 }

@@ -162,7 +162,7 @@ describe('PaymentsService', () => {
       );
     });
 
-    it('include: requests client, loggedBy, invoice, and receiver — invoice select is id/displayId ONLY (no lines/payments/allocations/other heavy relations), receiver select is id/name ONLY (no email/phone — GET /users/receivers privacy pattern)', async () => {
+    it('include: requests client, loggedBy, invoice, receiver and allocations — invoice select is id/displayId ONLY (no lines/payments/other heavy relations), receiver select is id/name ONLY (no email/phone — GET /users/receivers privacy pattern)', async () => {
       await service.findAll(1, 20);
 
       const call = mockPrisma.payment.findMany.mock.calls[0][0];
@@ -171,6 +171,7 @@ describe('PaymentsService', () => {
         loggedBy: { select: { id: true, name: true } },
         invoice: { select: { id: true, displayId: true } },
         receiver: { select: { id: true, name: true } },
+        allocations: { include: { invoice: { select: { id: true, displayId: true } } } },
       });
     });
 
