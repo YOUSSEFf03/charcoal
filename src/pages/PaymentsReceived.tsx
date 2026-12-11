@@ -182,7 +182,8 @@ export default function PaymentsReceived() {
           )}
           {data && (
             <div className="table-scroll">
-              <table className="data-table">
+              {/* min-width 0: a payment that paid many invoices wraps its list instead of making the page wider than the screen */}
+              <table className="data-table" style={{ minWidth: 0 }}>
                 <thead>
                   <tr>
                     <th>Client</th>
@@ -250,7 +251,7 @@ function DayGroup({ day, list, cell, onOpen }: {
             </td>
             <td style={cell}><span className={`badge ${METHOD_BADGE[p.method]}`}>{METHOD_LABEL[p.method]}</span></td>
             <td style={cell}>{receivedBy(p) || <span style={{ color: 'var(--text3)' }}>—</span>}</td>
-            <td style={{ ...cell, fontFamily: mono, fontSize: 12.5 }}>
+            <td style={{ ...cell, fontFamily: mono, fontSize: 12.5, maxWidth: 340, whiteSpace: "normal", lineHeight: 1.5 }}>
               {inv || <span style={{ fontFamily: 'inherit', color: 'var(--text3)', fontStyle: 'italic' }}>On account</span>}
             </td>
             <td style={{ ...cell, fontFamily: mono, fontSize: 12.5, color: 'var(--text2)' }}>{p.displayId ?? ''}</td>
