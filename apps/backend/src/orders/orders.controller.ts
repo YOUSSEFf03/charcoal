@@ -38,8 +38,13 @@ export class OrdersController {
     @Query('clientId') clientId?: string,
     @Query('status') status?: OrderStatus,
     @Query('search') search?: string,
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
+    @Query('withInvoices') withInvoices?: string,
   ) {
-    return this.ordersService.findAll(page, limit, clientId, status, search);
+    return this.ordersService.findAll(page, limit, clientId, status, search, {
+      dateFrom, dateTo, withInvoices: withInvoices === '1' || withInvoices === 'true',
+    });
   }
 
   @ApiOperation({ summary: 'Paginated "delivery queue" — orders still requiring delivery action (draft/confirmed/partially_delivered), independent of the main order-history list/pagination' })

@@ -1103,6 +1103,30 @@ describe('OrdersService', () => {
       );
     });
 
+    it('date filter: dateFrom/dateTo are whole calendar days (dateTo included), on createdAt', async () => {
+      await service.findAll(1, 20, undefined, undefined, undefined, { dateFrom: '2026-12-05', dateTo: '2026-12-11' });
+
+      const where = mockPrisma.clientOrder.findMany.mock.calls[0][0].where;
+      expect(where.createdAt.gte).toEqual(new Date('2026-12-05T00:00:00'));
+      expect(where.createdAt.lt).toEqual(new Date('2026-12-12T00:00:00'));
+      expect(mockPrisma.clientOrder.count).toHaveBeenCalledWith({ where });
+    });
+
+    it('date filter: a malformed date is ignored, not passed to Prisma', async () => {
+      await service.findAll(1, 20, undefined, undefined, undefined, { dateFrom: 'yesterday' });
+
+      expect(mockPrisma.clientOrder.findMany.mock.calls[0][0].where).toEqual({});
+    });
+
+    it('withInvoices: adds the live (non-cancelled) invoices with lines/total/status', async () => {
+      await service.findAll(1, 20, undefined, undefined, undefined, { withInvoices: true });
+
+      expect(mockPrisma.clientOrder.findMany.mock.calls[0][0].include.invoices).toEqual({
+        where: { status: { not: 'cancelled' } },
+        select: { id: true, displayId: true, total: true, paidAmount: true, status: true, lines: true },
+      });
+    });
+
     it('combined filters: clientId + status + search all apply together', async () => {
       const data = [{ id: 'o1' }];
       mockPrisma.clientOrder.findMany.mockResolvedValue(data);

@@ -211,6 +211,9 @@ export default function Dashboard() {
         {(me?.role === 'owner' || me?.role === 'accountant') && (
           <button className="btn" onClick={() => navigate('/payments-received')}><i className="ti ti-cash" style={{ fontSize: 15 }} /> Payments received</button>
         )}
+        {(me?.role === 'owner' || me?.role === 'sales_rep') && (
+          <button className="btn" onClick={() => navigate('/order-activities')}><i className="ti ti-receipt" style={{ fontSize: 15 }} /> Order activities</button>
+        )}
         <button className="btn" onClick={() => navigate('/orders')}><i className="ti ti-plus" style={{ fontSize: 15 }} /> New order</button>
         <button className="btn primary" onClick={() => navigate('/containers')}><i className="ti ti-ship" style={{ fontSize: 15 }} /> Add container</button>
       </Topbar>

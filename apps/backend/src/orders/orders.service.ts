@@ -43,13 +43,28 @@ export class OrdersService {
     clientId?: string,
     status?: OrderStatus,
     search?: string,
+    opts: { dateFrom?: string; dateTo?: string; withInvoices?: boolean } = {},
   ) {
     const skip = (page - 1) * limit;
+
+    // dateFrom/dateTo (YYYY-MM-DD, both included) filter on the order date
+    // (createdAt, which "Change date" moves), as calendar days in the server's
+    // timezone (TZ=Asia/Beirut). Used by the Dashboard "Order activities" page.
+    const dayStart = (d: string) => new Date(`${d}T00:00:00`);
+    const validDay = (d?: string) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d);
+    const createdAt: Prisma.DateTimeFilter = {};
+    if (validDay(opts.dateFrom)) createdAt.gte = dayStart(opts.dateFrom!);
+    if (validDay(opts.dateTo)) {
+      const end = dayStart(opts.dateTo!);
+      end.setDate(end.getDate() + 1);
+      createdAt.lt = end;
+    }
 
     const where: Prisma.ClientOrderWhereInput = {
       ...(clientId ? { clientId } : {}),
       ...(status ? { status } : {}),
       ...(search ? { client: { name: { contains: search, mode: 'insensitive' } } } : {}),
+      ...(createdAt.gte || createdAt.lt ? { createdAt } : {}),
     };
 
     const [data, total] = await this.prisma.$transaction([
@@ -62,6 +77,16 @@ export class OrdersService {
           client: { select: { id: true, name: true } },
           bagType: { select: { id: true, name: true, nominalKg: true } },
           location: { select: { id: true, name: true } },
+          // Only on request (withInvoices=1): the order's live invoice(s) with
+          // lines, total and payment status. The plain Orders list stays light.
+          ...(opts.withInvoices
+            ? {
+                invoices: {
+                  where: { status: { not: 'cancelled' as const } },
+                  select: { id: true, displayId: true, total: true, paidAmount: true, status: true, lines: true },
+                },
+              }
+            : {}),
         },
       }),
       this.prisma.clientOrder.count({ where }),

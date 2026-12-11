@@ -31,6 +31,7 @@ import SupplierDetail from './pages/SupplierDetail'
 import Balances from './pages/Balances'
 import WeeklyBalances from './pages/WeeklyBalances'
 import PaymentsReceived from './pages/PaymentsReceived'
+import OrderActivities from './pages/OrderActivities'
 import Prospects from './pages/Prospects'
 import Payment from './pages/Payment'
 import FillClients from './pages/FillClients'
@@ -129,6 +130,7 @@ export default function App() {
           {/* Finance */}
           <Route path="/balances" element={<Guard><Balances /></Guard>} />
           <Route path="/payments-received" element={<Guard allowedRoles={['owner', 'accountant']}><PaymentsReceived /></Guard>} />
+          <Route path="/order-activities" element={<Guard allowedRoles={['owner', 'sales_rep']}><OrderActivities /></Guard>} />
           <Route path="/statement" element={<Navigate to="/payments-received" replace />} />
           <Route path="/weekly-balances" element={<Guard allowedRoles={['owner', 'accountant', 'sales_rep']}><WeeklyBalances /></Guard>} />
           <Route path="/prospects" element={<Guard allowedRoles={['owner', 'accountant', 'sales_rep']}><Prospects /></Guard>} />

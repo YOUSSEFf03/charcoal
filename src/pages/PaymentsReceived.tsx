@@ -6,6 +6,7 @@ import { formatUsd } from '../lib/money'
 import { lastDaysRange, toDateOnlyString } from '../lib/date'
 import { METHOD_LABEL } from '../lib/workerLabels'
 import { exportExcel, type ExcelColumn } from '../lib/excelExport'
+import { summarizeInvoiceLines } from '../lib/invoiceLineSummary'
 import type { Payment, PaymentMethod } from '../lib/types'
 
 // Payments received (Dashboard -> "Payments received", 2026-12-11). Replaces the
@@ -44,43 +45,12 @@ function dayTitle(iso: string) {
   return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-/** $1.10, $0.134 — at least 2 decimals, up to 3 (some kg prices have 3). */
-function unitPrice(v: string | undefined) {
-  const n = parseFloat(v ?? '')
-  if (!Number.isFinite(n)) return ''
-  const d = Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 ? 2 : 3
-  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
-}
-
 /**
  * What the payment paid for: the charcoal type, quantity and price of the
- * invoices it was applied to, e.g. "ayin white bag 1 Grade A · 500 kg × $1.10/kg".
- * Same product at the same price across invoices is added up into one line.
- * Empty list = the payment is not linked to any order (on the client's account).
+ * invoices it was applied to. Empty list = not linked to any order (on account).
  */
 export function paidFor(p: Payment): string[] {
-  const rows = new Map<string, { name: string; unit: 'kg' | 'bag'; qty: number; price: string }>()
-  for (const a of p.allocations ?? []) {
-    const charcoal = a.invoice?.order?.charcoalType
-    for (const l of a.invoice?.lines ?? []) {
-      const isBag = l.saleUnit === 'BAG'
-      const name = isBag
-        ? [l.bagTypeName ?? 'bags', charcoal && !(l.bagTypeName ?? '').toLowerCase().includes(charcoal.toLowerCase()) ? `(${charcoal})` : ''].filter(Boolean).join(' ')
-        : (l.description ?? l.charcoalType ?? charcoal ?? 'charcoal')
-      const price = unitPrice(isBag ? l.pricePerBag : l.pricePerKg)
-      const qty = isBag ? Number(l.qty ?? 0) : parseFloat(l.kgQuantity ?? '0')
-      const key = `${name}|${isBag}|${price}`
-      const row = rows.get(key) ?? { name, unit: isBag ? 'bag' : 'kg', qty: 0, price }
-      row.qty += Number.isFinite(qty) ? qty : 0
-      rows.set(key, row)
-    }
-  }
-  return [...rows.values()].map(r => {
-    const q = r.unit === 'kg'
-      ? `${r.qty.toLocaleString('en-US', { maximumFractionDigits: 1 })} kg`
-      : `${r.qty} bag${r.qty === 1 ? '' : 's'}`
-    return `${r.name} · ${q}${r.price ? ` × ${r.price}/${r.unit}` : ''}`
-  })
+  return summarizeInvoiceLines((p.allocations ?? []).map(a => ({ lines: a.invoice?.lines, charcoal: a.invoice?.order?.charcoalType })))
 }
 
 export default function PaymentsReceived() {
@@ -143,6 +113,9 @@ export default function PaymentsReceived() {
     <>
       <Topbar title="Payments received">
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }} className="no-print">
+          <button className="btn" onClick={() => navigate('/order-activities')}>
+            <i className="ti ti-receipt" style={{ fontSize: 15 }} /> Order activities
+          </button>
           <button className="btn" disabled={shown.length === 0} onClick={exportXlsx}>
             <i className="ti ti-file-spreadsheet" style={{ fontSize: 15 }} /> Excel
           </button>

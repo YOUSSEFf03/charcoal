@@ -9,6 +9,7 @@ import type {
   UpdateOrderDto,
   DeliveryQueueOrderItem,
   PaginatedResponse,
+  InvoicePaidLine,
 } from '../types/api'
 
 /** Query params accepted by GET /orders. */
@@ -201,6 +202,41 @@ export function useDeleteOrder() {
     onSuccess: (id) => {
       qc.invalidateQueries({ queryKey: ['orders'] })
       qc.invalidateQueries({ queryKey: ['orders', id] })
+    },
+  })
+}
+
+/** An order as GET /orders?withInvoices=1 returns it: list fields + its live invoice(s). */
+export interface OrderWithInvoices extends ClientOrderListItem {
+  invoices: {
+    id: string
+    displayId: string | null
+    total: string
+    paidAmount: string
+    status: 'draft' | 'issued' | 'partially_paid' | 'paid' | 'cancelled'
+    lines: InvoicePaidLine[]
+  }[]
+}
+
+/**
+ * Every order dated in [dateFrom, dateTo] (YYYY-MM-DD, both included, order
+ * date = createdAt), newest first, with its invoice(s). Walks all pages (the
+ * API caps a page at 100). Dashboard -> Order activities.
+ * GET /orders?dateFrom&dateTo&withInvoices=1&page&limit=100
+ */
+export function useAllOrdersInRange(range: { dateFrom: string; dateTo: string }) {
+  return useQuery({
+    queryKey: ['orders', 'range', range.dateFrom, range.dateTo],
+    queryFn: async () => {
+      const all: OrderWithInvoices[] = []
+      for (let page = 1; page <= 50; page++) {
+        const res = await api.get<PaginatedResponse<OrderWithInvoices>>('/orders', {
+          params: { dateFrom: range.dateFrom, dateTo: range.dateTo, withInvoices: 1, page, limit: 100 },
+        })
+        all.push(...res.data.data)
+        if (res.data.data.length < 100 || all.length >= res.data.total) break
+      }
+      return all
     },
   })
 }
