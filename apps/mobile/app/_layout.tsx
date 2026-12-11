@@ -32,6 +32,9 @@ export default function RootLayout() {
         >
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="container/[id]" options={{ title: 'Container' }} />
+          <Stack.Screen name="prospects/index" options={{ headerShown: false }} />
+          <Stack.Screen name="prospects/[id]" options={{ title: 'Place' }} />
+          <Stack.Screen name="prospects/edit" options={{ title: 'Place' }} />
         </Stack>
       </SafeAreaProvider>
     </QueryClientProvider>

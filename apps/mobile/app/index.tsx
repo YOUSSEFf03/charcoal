@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useContainers } from '../src/hooks/useContainers';
 import { ContainerListItem } from '../src/components/ContainerListItem';
+import { AppSwitch } from '../src/components/AppSwitch';
 import { EmptyState, ErrorState, LoadingState } from '../src/components/ScreenStates';
 import { daysUntil } from '../src/utils/format';
 import { colors, monoFont } from '../src/theme';
@@ -115,6 +116,7 @@ export default function ContainerListScreen() {
     <View style={styles.screen}>
       <StatusBar style="light" />
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <AppSwitch current="containers" />
         <Text style={styles.eyebrow}>FREIGHT / OCEAN</Text>
         <Text style={styles.title}>Container Tracking</Text>
         <View style={styles.searchBar}>
