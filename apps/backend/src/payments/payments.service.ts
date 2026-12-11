@@ -110,9 +110,10 @@ export class PaymentsService {
           // receiver used by cash attribution (LedgerWriteService), not a
           // frontend-reconstructed name.
           receiver: { select: { id: true, name: true } },
-          // Which invoice(s) the payment paid and how much on each (same shape
-          // as findOne). Invoice is id/displayId only. Dashboard payments table.
-          allocations: { include: { invoice: { select: { id: true, displayId: true } } } },
+          // Which invoice(s) the payment paid and how much on each. Invoice
+          // carries its lines (product, kg/bags, price) and the order's charcoal
+          // type, so the Dashboard payments table can show what was paid for.
+          allocations: { include: { invoice: { select: { id: true, displayId: true, lines: true, order: { select: { charcoalType: true, grade: true } } } } } },
         },
       }),
       this.prisma.payment.count({ where }),

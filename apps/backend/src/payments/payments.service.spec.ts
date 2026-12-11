@@ -171,7 +171,7 @@ describe('PaymentsService', () => {
         loggedBy: { select: { id: true, name: true } },
         invoice: { select: { id: true, displayId: true } },
         receiver: { select: { id: true, name: true } },
-        allocations: { include: { invoice: { select: { id: true, displayId: true } } } },
+        allocations: { include: { invoice: { select: { id: true, displayId: true, lines: true, order: { select: { charcoalType: true, grade: true } } } } } },
       });
     });
 

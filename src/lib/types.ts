@@ -1304,6 +1304,19 @@ export interface UpdateInvoiceDto {
 // PAYMENTS
 // ----------------------------------------------------------------------------
 
+/** One stored invoice line as the payments list returns it (KG or BAG sale). */
+export interface InvoicePaidLine {
+  saleUnit?: 'KG' | 'BAG' | string;
+  description?: string;
+  charcoalType?: string;
+  kgQuantity?: string;
+  pricePerKg?: string;
+  qty?: number;
+  bagTypeName?: string;
+  pricePerBag?: string;
+  lineTotal?: string;
+}
+
 export interface Payment {
   id: string;
   displayId?: string; // human-readable reference code, e.g. "RV-0001"
@@ -1326,7 +1339,12 @@ export interface Payment {
    * denormalized receiverName string, which is only a display fallback. */
   receiver?: { id: string; name: string } | null;
   /** On GET /payments/:id and GET /payments (list). How this payment's amount was actually applied across invoice(s). */
-  allocations?: { id: string; amount: string; invoiceId: string; invoice: { id: string; displayId: string | null } }[];
+  allocations?: { id: string; amount: string; invoiceId: string; invoice: {
+    id: string; displayId: string | null
+    /** GET /payments (list) only: the invoice's lines and its order's charcoal type. */
+    lines?: InvoicePaidLine[]
+    order?: { charcoalType: string; grade: string } | null
+  } }[];
   createdAt: string;
 }
 

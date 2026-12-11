@@ -44,15 +44,43 @@ function dayTitle(iso: string) {
   return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-function receivedBy(p: Payment) {
-  return p.receiver?.name ?? p.receiverName ?? ''
+/** $1.10, $0.134 — at least 2 decimals, up to 3 (some kg prices have 3). */
+function unitPrice(v: string | undefined) {
+  const n = parseFloat(v ?? '')
+  if (!Number.isFinite(n)) return ''
+  const d = Math.round(n * 100) === n * 100 ? 2 : 3
+  return `${n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })}`
 }
 
-/** Invoices the payment paid, e.g. "SI-0012, SI-0013"; empty = put on the client's account. */
-function paidInvoices(p: Payment) {
-  const list = (p.allocations ?? []).map(a => a.invoice?.displayId).filter(Boolean)
-  if (list.length > 0) return list.join(', ')
-  return p.invoice?.displayId ?? ''
+/**
+ * What the payment paid for: the charcoal type, quantity and price of the
+ * invoices it was applied to, e.g. "ayin white bag 1 Grade A · 500 kg × $1.10/kg".
+ * Same product at the same price across invoices is added up into one line.
+ * Empty list = the payment is not linked to any order (on the client's account).
+ */
+export function paidFor(p: Payment): string[] {
+  const rows = new Map<string, { name: string; unit: 'kg' | 'bag'; qty: number; price: string }>()
+  for (const a of p.allocations ?? []) {
+    const charcoal = a.invoice?.order?.charcoalType
+    for (const l of a.invoice?.lines ?? []) {
+      const isBag = l.saleUnit === 'BAG'
+      const name = isBag
+        ? [l.bagTypeName ?? 'bags', charcoal && !(l.bagTypeName ?? '').toLowerCase().includes(charcoal.toLowerCase()) ? `(${charcoal})` : ''].filter(Boolean).join(' ')
+        : (l.description ?? l.charcoalType ?? charcoal ?? 'charcoal')
+      const price = unitPrice(isBag ? l.pricePerBag : l.pricePerKg)
+      const qty = isBag ? Number(l.qty ?? 0) : parseFloat(l.kgQuantity ?? '0')
+      const key = `${name}|${isBag}|${price}`
+      const row = rows.get(key) ?? { name, unit: isBag ? 'bag' : 'kg', qty: 0, price }
+      row.qty += Number.isFinite(qty) ? qty : 0
+      rows.set(key, row)
+    }
+  }
+  return [...rows.values()].map(r => {
+    const q = r.unit === 'kg'
+      ? `${r.qty.toLocaleString('en-US', { maximumFractionDigits: 1 })} kg`
+      : `${r.qty} bag${r.qty === 1 ? '' : 's'}`
+    return `${r.name} · ${q}${r.price ? ` × ${r.price}/${r.unit}` : ''}`
+  })
 }
 
 export default function PaymentsReceived() {
@@ -74,8 +102,7 @@ export default function PaymentsReceived() {
     .filter(p => !q
       || (p.client?.name ?? '').toLowerCase().includes(q)
       || (p.displayId ?? '').toLowerCase().includes(q)
-      || receivedBy(p).toLowerCase().includes(q)
-      || paidInvoices(p).toLowerCase().includes(q))
+      || paidFor(p).join(' ').toLowerCase().includes(q))
 
   // Totals are USD (all live payments are USD); an LBP payment, if any, is listed but kept out of the $ totals.
   const usdOnly = (list: Payment[]) => list.filter(p => p.currency === 'USD')
@@ -99,8 +126,7 @@ export default function PaymentsReceived() {
       { key: 'client', header: 'Client', value: p => p.client?.name ?? null },
       { key: 'amount', header: 'Amount', type: 'currency', value: p => amt(p), total: 'sum' },
       { key: 'method', header: 'Method', value: p => METHOD_LABEL[p.method] },
-      { key: 'receiver', header: 'Received by', value: p => receivedBy(p) || null },
-      { key: 'invoices', header: 'Paid invoices', value: p => paidInvoices(p) || 'On account' },
+      { key: 'paidFor', header: 'Charcoal & price', value: p => paidFor(p).join('; ') || 'On account' },
       { key: 'ref', header: 'Receipt', value: p => p.displayId ?? null },
       { key: 'notes', header: 'Notes', value: p => p.notes ?? null },
     ]
@@ -168,7 +194,7 @@ export default function PaymentsReceived() {
           )}
           <div className="search-wrap">
             <i className="ti ti-search" />
-            <input type="text" placeholder="Search client, receipt, invoice…" value={search} onChange={e => setSearch(e.target.value)} />
+            <input type="text" placeholder="Search client, charcoal type, receipt…" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
         </div>
 
@@ -189,14 +215,13 @@ export default function PaymentsReceived() {
                     <th>Client</th>
                     <th style={{ textAlign: 'right' }}>Amount</th>
                     <th>Method</th>
-                    <th>Received by</th>
-                    <th>Paid invoices</th>
+                    <th>Charcoal &amp; price</th>
                     <th>Receipt</th>
                   </tr>
                 </thead>
                 <tbody>
                   {shown.length === 0 && (
-                    <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--text3)', padding: 28 }}>No payments in this period.</td></tr>
+                    <tr><td colSpan={5} style={{ textAlign: 'center', color: 'var(--text3)', padding: 28 }}>No payments in this period.</td></tr>
                   )}
                   {days.map(({ day, list }) => (
                     <DayGroup key={day} day={day} list={list} cell={cell} onOpen={p => navigate(`/clients/${p.clientId}`)} />
@@ -207,7 +232,7 @@ export default function PaymentsReceived() {
                     <tr style={{ fontWeight: 700 }}>
                       <td style={cell}>Total · {shown.length} payment{shown.length === 1 ? '' : 's'}{shown.length !== all.length ? ' (filtered)' : ''}</td>
                       <td style={{ ...cell, textAlign: 'right', fontFamily: mono, color: 'var(--accent)' }}>{formatUsd(shownTotal)}</td>
-                      <td colSpan={4} />
+                      <td colSpan={3} />
                     </tr>
                   </tfoot>
                 )}
@@ -239,10 +264,10 @@ function DayGroup({ day, list, cell, onOpen }: {
           </span>
         </td>
         <td style={{ ...cell, textAlign: 'right', fontFamily: mono, fontWeight: 700, fontSize: 13 }}>{formatUsd(dayTotal)}</td>
-        <td colSpan={4} />
+        <td colSpan={3} />
       </tr>
       {list.map(p => {
-        const inv = paidInvoices(p)
+        const items = paidFor(p)
         return (
           <tr key={p.id} onClick={() => onOpen(p)} style={{ cursor: 'pointer' }} title={p.notes ?? undefined}>
             <td style={{ ...cell, fontWeight: 600 }}>{p.client?.name ?? '—'}</td>
@@ -250,9 +275,18 @@ function DayGroup({ day, list, cell, onOpen }: {
               {money(amt(p), p.currency)}
             </td>
             <td style={cell}><span className={`badge ${METHOD_BADGE[p.method]}`}>{METHOD_LABEL[p.method]}</span></td>
-            <td style={cell}>{receivedBy(p) || <span style={{ color: 'var(--text3)' }}>—</span>}</td>
-            <td style={{ ...cell, fontFamily: mono, fontSize: 12.5, maxWidth: 340, whiteSpace: "normal", lineHeight: 1.5 }}>
-              {inv || <span style={{ fontFamily: 'inherit', color: 'var(--text3)', fontStyle: 'italic' }}>On account</span>}
+            <td style={{ ...cell, fontSize: 13, maxWidth: 460, whiteSpace: 'normal', lineHeight: 1.55 }}>
+              {items.length === 0
+                ? <span style={{ color: 'var(--text3)', fontStyle: 'italic' }}>On account (not for a specific order)</span>
+                : items.map(t => {
+                  const [name, rest] = t.split(' · ')
+                  return (
+                    <div key={t}>
+                      <b style={{ fontWeight: 600 }}>{name}</b>
+                      {rest && <span style={{ color: 'var(--text2)', fontFamily: mono, fontSize: 12.5 }}> · {rest}</span>}
+                    </div>
+                  )
+                })}
             </td>
             <td style={{ ...cell, fontFamily: mono, fontSize: 12.5, color: 'var(--text2)' }}>{p.displayId ?? ''}</td>
           </tr>
