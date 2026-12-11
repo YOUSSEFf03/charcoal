@@ -48,7 +48,7 @@ function dayTitle(iso: string) {
 function unitPrice(v: string | undefined) {
   const n = parseFloat(v ?? '')
   if (!Number.isFinite(n)) return ''
-  const d = Math.round(n * 100) === n * 100 ? 2 : 3
+  const d = Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 ? 2 : 3
   return `${n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })}`
 }
 
