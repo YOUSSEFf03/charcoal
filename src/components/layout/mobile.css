@@ -1,12 +1,12 @@
 /* ── Phone layout (step 1 of mobile-website-plan, 2026-12-16) ─────────────
-   Everything here is inside max-width media queries, so the computer view
-   (wider than 900px) is exactly as before. Print has its own rules in
+   Everything here is inside "screen and (max-width)" media queries, so the computer view
+   (wider than 900px) and printing (an A4 page is ~800px wide, hence "screen") are exactly as before. Print has its own rules in
    index.css and is not touched. */
 
 .mobile-nav-btn { display: none; }
 .mobile-nav-backdrop { display: none; }
 
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   /* Sidebar becomes a drawer, opened by the ☰ button in the Topbar. */
   .sidebar {
     z-index: 40;
@@ -72,7 +72,7 @@
   .filter-input { max-width: none; flex: 1 1 100%; }
 }
 
-@media (max-width: 600px) {
+@media screen and (max-width: 600px) {
   /* 16px stops iPhone Safari zooming in when you tap a box. */
   input, select, textarea,
   .filter-input input, .filter-select { font-size: 16px; }
@@ -87,7 +87,7 @@
 /* ── Shared helpers (step 3/4) ───────────────────────────────────────────
    .stack-on-phone: put on a page's inline grid (style gridTemplateColumns)
    to make it one column below 900px. !important beats the inline style. */
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   #root, .app-shell { min-width: 0; }
   .stack-on-phone { grid-template-columns: 1fr !important; }
   .stack-on-phone > * { min-width: 0; }
@@ -99,7 +99,7 @@
 }
 
 /* ── New order / Edit order (step 4, 2026-12-16) ─────────────────────── */
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   /* Bag line: bag type on its own row, then qty / kg / price, then total + ✕ */
   .line-row { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   .line-row > :first-child { grid-column: 1 / -1; }
@@ -115,7 +115,7 @@
 }
 
 /* ── Log payment (step 4, 2026-12-16) ───────────────────────────────── */
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   .pay-hero { grid-template-columns: 1fr 1fr; gap: 14px; padding: 16px; }
   .pay-hero .mono { display: none; }
   .pay-hero h1 { grid-column: 1 / -1; }
@@ -162,7 +162,7 @@
 /* ── Orders list (step 4, 2026-12-16) ───────────────────────────────────
    Card: name/details use the full width; price + buttons move to a row
    underneath (they were a 160px column on the right). */
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   .order-card-inner { display: grid; grid-template-columns: 4px minmax(0, 1fr); }
   .order-stripe { grid-row: 1 / span 2; }
   .order-body { padding: 12px 14px 8px; min-width: 0; }
@@ -180,7 +180,7 @@
 }
 
 /* ── Order detail (step 4, 2026-12-16) ───────────────────────────────── */
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   .page-header { flex-direction: column; gap: 14px; }
   .page-header h1 { font-size: 19px; }
   .order-kpis { min-width: 0 !important; width: 100%; }
@@ -192,4 +192,61 @@
   .card-head { flex-wrap: wrap; gap: 8px; }
   /* Edit order preview: long bag names wrap instead of pushing the price out. */
   .summary .sum-body span { min-width: 0; overflow-wrap: anywhere; }
+}
+
+/* ── Dark summary header (.headline: Payments received, Order activities,
+   Balances, Weekly balances, Prospects) ──────────────────────────────── */
+@media screen and (max-width: 900px) {
+  .headline { grid-template-columns: 1fr 1fr !important; gap: 14px 16px; padding: 16px; }
+  .headline-main { grid-column: 1 / -1; }
+  .headline-val { font-size: 34px; letter-spacing: -1.2px; }
+  .headline-sub { margin-top: 6px; }
+  .headline-stat { padding-left: 0; border-left: none; min-width: 0; }
+  .headline-stat .v { font-size: 18px; }
+
+  /* Period / filter buttons and search */
+  .controls { flex-wrap: wrap; }
+  .controls .seg { max-width: 100%; overflow-x: auto; }
+  .seg-opt { padding: 8px 12px; white-space: nowrap; }
+  .search-wrap { max-width: none; flex: 1 1 100%; }
+  .search-wrap input { font-size: 16px; }
+}
+
+/* ── Tables shown as cards on phones (.card-rows) ─────────────────────────
+   Each row becomes a small card:   name          | amount
+                                    details (full width)
+                                    badge         | number
+   Day rows / total rows keep name | amount. Cell styles are inline, so the
+   overrides need !important. Per-table classes say which cell goes where. */
+@media screen and (max-width: 900px) {
+  .table-scroll > .card-rows { min-width: 0 !important; }
+  .card-rows, .card-rows tbody, .card-rows tfoot { display: block; width: 100%; }
+  .card-rows thead { display: none; }
+  .card-rows tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "a b" "c c" "d e";
+    gap: 4px 12px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-rows td {
+    display: block;
+    padding: 0 !important;
+    border: none !important;
+    max-width: none !important;
+    min-width: 0;
+    white-space: normal !important;
+  }
+  .card-rows td:empty { display: none; }
+  .card-rows tr td[colspan="5"] { grid-area: auto; grid-column: 1 / -1; }
+  .card-rows td:nth-child(1) { grid-area: a; }
+  .card-rows td:nth-child(2) { grid-area: b; text-align: right; }
+  .card-rows td:nth-child(5) { grid-area: e; text-align: right; align-self: center; }
+  /* Payments received: Client | Amount | Method | Charcoal & price | Receipt */
+  .pr-rows td:nth-child(3) { grid-area: d; }
+  .pr-rows td:nth-child(4) { grid-area: c; }
+  /* Order activities: Client | Amount | Charcoal & price | Paid | Order # */
+  .oa-rows td:nth-child(3) { grid-area: c; }
+  .oa-rows td:nth-child(4) { grid-area: d; }
 }

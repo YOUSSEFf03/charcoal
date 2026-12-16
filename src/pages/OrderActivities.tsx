@@ -200,7 +200,7 @@ export default function OrderActivities() {
           {data && (
             <div className="table-scroll">
               {/* min-width 0: long rows wrap instead of making the page wider than the screen */}
-              <table className="data-table" style={{ minWidth: 0 }}>
+              <table className="data-table card-rows oa-rows" style={{ minWidth: 0 }}>
                 <thead>
                   <tr>
                     <th>Client</th>

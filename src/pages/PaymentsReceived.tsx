@@ -182,7 +182,7 @@ export default function PaymentsReceived() {
           {data && (
             <div className="table-scroll">
               {/* min-width 0: a payment that paid many invoices wraps its list instead of making the page wider than the screen */}
-              <table className="data-table" style={{ minWidth: 0 }}>
+              <table className="data-table card-rows pr-rows" style={{ minWidth: 0 }}>
                 <thead>
                   <tr>
                     <th>Client</th>
