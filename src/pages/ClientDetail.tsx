@@ -1262,7 +1262,7 @@ export default function ClientDetail() {
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 14 }}>
+            <div className="stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 14 }}>
               {/* LEFT — Account activity chart */}
               <div className="stack">
                 <div className="card">
@@ -1432,7 +1432,7 @@ export default function ClientDetail() {
 
             <div className="card">
               <div className="table-scroll">
-                <table className="data-table">
+                <table className="data-table flex-cards cdo-cards">
                   <thead><tr>
                     <SortHeader label="Date" sortKey="date" sort={orderSort} onSort={k => toggleSort(orderSort, setOrderSort, k)} width={120} />
                     <th>Order</th><th style={{ width: 60 }}>Type</th>
@@ -1497,7 +1497,7 @@ export default function ClientDetail() {
 
             <div className="card">
               <div className="table-scroll">
-                <table className="data-table">
+                <table className="data-table flex-cards cdi-cards">
                   <thead><tr>
                     <SortHeader label="Issued" sortKey="date" sort={invoiceSort} onSort={k => toggleSort(invoiceSort, setInvoiceSort, k)} width={120} />
                     <th>Invoice</th>
@@ -1575,7 +1575,7 @@ export default function ClientDetail() {
 
             <div className="card">
               <div className="table-scroll">
-                <table className="data-table">
+                <table className="data-table flex-cards cdw-cards">
                   <thead><tr>
                     <th>Date</th><th>Bag type</th><th>Charcoal</th>
                     <th className="right">Qty</th><th className="right">Kg sold</th><th className="right">Amount</th><th>Logged by</th>
@@ -1720,7 +1720,7 @@ export default function ClientDetail() {
             )}
 
             <div className="card">
-              <table className="data-table stmt-table">
+              <table className="data-table stmt-table stmt-cards">
                 <thead><tr>
                   <SortHeader label="Date & time" sortKey="date" sort={stmtSort} onSort={k => toggleSort(stmtSort, setStmtSort, k)} width={165} />
                   <th style={{ width: 90 }}>Ref</th><th>Description</th>
@@ -1806,7 +1806,7 @@ export default function ClientDetail() {
 
             <div className="card">
               <div className="table-scroll">
-                <table className="data-table">
+                <table className="data-table flex-cards cdp-cards">
                   <thead><tr>
                     <th style={{ width: 90 }}>Receipt #</th>
                     <SortHeader label="Date" sortKey="date" sort={paymentSort} onSort={k => toggleSort(paymentSort, setPaymentSort, k)} width={130} />

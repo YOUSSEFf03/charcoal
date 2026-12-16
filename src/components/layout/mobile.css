@@ -302,6 +302,7 @@
     border-bottom: 1px solid var(--border);
   }
   /* line break after the first line (name | amount) */
+  .flex-cards td:empty { display: none; }
   .flex-cards tr::after { content: ""; order: 3; flex-basis: 100%; height: 0; }
   .flex-cards td {
     display: block;
@@ -354,4 +355,100 @@
   .bal-row > :nth-child(8) { grid-area: act; }
   .bal-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 11px 14px; }
   .bal-foot > :empty { display: none; }
+}
+
+/* ── Client detail (step 4, 2026-12-16) ───────────────────────────────── */
+@media screen and (max-width: 900px) {
+  /* Summary boxes (opening / debit / credit / closing…): 2 per row. */
+  .stmt-summary { grid-template-columns: 1fr 1fr !important; }
+  .stmt-cell { padding: 12px 14px; min-width: 0; }
+  .stmt-cell .v { font-size: 18px; }
+  /* Filter rows and segmented buttons wrap. */
+  .seg { flex-wrap: wrap; max-width: 100%; }
+  .filter-search { min-width: 0; max-width: none; flex: 1 1 100%; }
+  .filter-dates { flex-wrap: wrap; }
+  .view-head { gap: 12px; }
+  .stmt-actions { flex-wrap: wrap; }
+  /* Dialog contents (e.g. Make invoice lines) scroll inside the dialog. */
+  .modal-body { overflow-x: auto; }
+
+  /* Total rows at the bottom of a card table: "Total …… $x" on one line. */
+  .flex-cards tfoot tr { justify-content: space-between; }
+  .flex-cards tfoot td { order: 0 !important; flex: 0 0 auto !important; background: none !important; }
+  .flex-cards tfoot tr { background: var(--surface2); }
+
+  /* Orders: Date | Order | Type | Weight | Price/bag (or /kg) | Status | Actions
+     Card: order | weight, then status, type, date, price, buttons. */
+  .cdo-cards td:nth-child(2) { order: 1; flex: 1 1 0; font-weight: 600; }
+  .cdo-cards td:nth-child(4) { order: 2; font-size: 14px !important; font-weight: 600; color: var(--text) !important; }
+  .cdo-cards td:nth-child(6) { order: 4; }
+  .cdo-cards td:nth-child(3) { order: 5; }
+  .cdo-cards td:nth-child(1) { order: 6; color: var(--text3); }
+  .cdo-cards td:nth-child(5) { order: 7; }
+  .cdo-cards td:nth-child(5)::before { content: 'price '; color: var(--text3); }
+  .cdo-cards td:nth-child(7) { order: 8; margin-left: auto; }
+
+  /* Invoices: Date | Invoice | Amount | Paid | Due | Status | Actions */
+  .cdi-cards td:nth-child(2) { order: 1; flex: 1 1 0; font-weight: 600; }
+  .cdi-cards td:nth-child(3) { order: 2; font-size: 15px; }
+  .cdi-cards td:nth-child(6) { order: 4; }
+  .cdi-cards td:nth-child(1) { order: 5; color: var(--text3); }
+  .cdi-cards td:nth-child(4) { order: 6; font-size: 12.5px; }
+  .cdi-cards td:nth-child(4)::before { content: "paid "; color: var(--text3); font-weight: 400; }
+  .cdi-cards td:nth-child(5) { order: 7; font-size: 12.5px; }
+  .cdi-cards td:nth-child(5)::before { content: "due "; color: var(--text3); font-weight: 400; }
+  .cdi-cards td:nth-child(7) { order: 8; margin-left: auto; }
+
+  /* Warehouse sales: Date | Bag type | Charcoal | Qty | Kg | Amount | Logged by */
+  .cdw-cards td:nth-child(2) { order: 1; flex: 1 1 0; font-weight: 600; }
+  .cdw-cards td:nth-child(6) { order: 2; font-size: 15px; }
+  .cdw-cards td:nth-child(1) { order: 4; color: var(--text3); }
+  .cdw-cards td:nth-child(4) { order: 5; }
+  .cdw-cards td:nth-child(4)::before { content: "qty "; color: var(--text3); font-weight: 400; }
+  .cdw-cards td:nth-child(5) { order: 6; }
+  .cdw-cards td:nth-child(3) { order: 7; flex-basis: 100%; }
+  .cdw-cards tbody td:nth-child(7) { display: none; }
+
+  /* Payments: Receipt # | Date | Method | Invoice/Ref | Received by | Amount | Running total */
+  .cdp-cards td:nth-child(2) { order: 1; flex: 1 1 0; font-weight: 600; }
+  .cdp-cards td:nth-child(6) { order: 2; font-size: 15px; }
+  .cdp-cards td:nth-child(3) { order: 4; }
+  .cdp-cards td:nth-child(1) { order: 5; }
+  .cdp-cards td:nth-child(7) { order: 6; margin-left: auto; font-size: 12.5px; }
+  .cdp-cards td:nth-child(7)::before { content: "total "; color: var(--text3); }
+  .cdp-cards td:nth-child(4) { order: 7; flex-basis: 100%; font-size: 12.5px; }
+  .cdp-cards tbody td:nth-child(5) { display: none; }
+
+  /* Statement of account: Date | Ref | Description | Debit | Credit | Balance
+     Card:  description            | debit or credit
+            date · ref             | balance           (row colour kept) */
+  .stmt-cards, .stmt-cards tbody, .stmt-cards tfoot { display: block; width: 100%; }
+  .stmt-cards thead { display: none; }
+  .stmt-cards tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "desc desc amt" "date ref bal";
+    gap: 3px 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .stmt-cards td { display: block; padding: 0 !important; border: none !important; min-width: 0; }
+  .stmt-cards td:empty { display: none; }
+  .stmt-cards tbody td:nth-child(1) { grid-area: date; font-size: 11.5px; }
+  .stmt-cards tbody td:nth-child(2) { grid-area: ref; font-size: 11.5px; }
+  .stmt-cards tbody td:nth-child(3) { grid-area: desc; font-size: 13.5px; }
+  .stmt-cards tbody td:nth-child(4), .stmt-cards tbody td:nth-child(5) { grid-area: amt; text-align: right; font-weight: 600; font-size: 14px; }
+  .stmt-cards tbody td:nth-child(5)::before { content: "−"; }
+  .stmt-cards tbody td:nth-child(6) { grid-area: bal; text-align: right; font-size: 12px; }
+  .stmt-cards tbody td:nth-child(6)::before { content: "bal "; color: var(--text3); font-weight: 400; }
+  .stmt-cards tbody td[colspan] { grid-column: 1 / -1; grid-area: auto; }
+  .stmt-cards tbody tr.colored td:first-child { box-shadow: none; }
+  .stmt-cards tbody tr.colored { box-shadow: inset 5px 0 0 var(--row-bar); }
+  .stmt-cards tfoot tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 14px; background: var(--surface2); }
+  .stmt-cards tfoot td { background: none !important; }
+  .stmt-cards tbody tr.opening { background: var(--surface2); }
+  /* Payments view: Total invoiced / paid / outstanding strip */
+  .pay-kpi { padding: 10px 10px; min-width: 0; }
+  .pay-kpi .val { font-size: 14px; overflow-wrap: anywhere; }
+  .stmt-cards tbody tr.opening td { background: none !important; }
 }
