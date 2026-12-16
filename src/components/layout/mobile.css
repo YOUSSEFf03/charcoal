@@ -452,3 +452,22 @@
   .pay-kpi .val { font-size: 14px; overflow-wrap: anywhere; }
   .stmt-cards tbody tr.opening td { background: none !important; }
 }
+
+/* ── Segmented buttons: the selected one keeps white text on hover. Before,
+   .seg-opt:hover made it dark-on-dark, and phones keep the hover state after
+   a tap, so the tab you had just chosen went blank (all sizes). ────────── */
+.seg-opt.sel:hover { color: #fff; }
+
+/* ── Weekly balances + Prospects (step 4, 2026-12-16) ─────────────────── */
+@media screen and (max-width: 900px) {
+  /* Narrow, frozen client column so more weeks fit; the table opens
+     scrolled to the latest weeks (WeeklyBalances.tsx). */
+  .wb-table th:first-child, .wb-table td:first-child { max-width: 130px; min-width: 110px; white-space: normal; }
+  .wb-table td:first-child > div:first-child { font-size: 13px; line-height: 1.3; }
+  .wb-table th, .wb-table td { padding-left: 10px; padding-right: 10px; }
+  .wb-table th:first-child, .wb-table td:first-child { box-shadow: 1px 0 0 var(--border); }
+  /* Grey subtitle next to the page title may wrap instead of being cut. */
+  .topbar-right > .page-sub { white-space: normal; font-size: 11.5px; text-align: right; }
+  /* Long links / words in dialogs wrap. */
+  .modal-body { overflow-wrap: anywhere; }
+}

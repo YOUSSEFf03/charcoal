@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Topbar from '../components/layout/Topbar'
 import { useWeeklyBalances, useRunWeeklyBalances, type WeeklyBalanceClient } from '../hooks/useWeeklyBalances'
@@ -80,6 +80,19 @@ export default function WeeklyBalances() {
     .sort((a, b) => (b.change ?? 0) - (a.change ?? 0) || a.c.name.localeCompare(b.c.name))
 
   const weekCols = data?.weeks ?? []
+
+  // On a phone only a couple of week columns fit next to the client name:
+  // open the table scrolled to the right end (latest weeks + Now), 2026-12-16.
+  const tableScrollRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = tableScrollRef.current
+    if (!el || !window.matchMedia('screen and (max-width: 900px)').matches) return
+    // first visible column after the frozen client name = the latest week, then Now
+    const ths = el.querySelectorAll('thead th')
+    const latestWeek = ths[weekCols.length] as HTMLElement | undefined
+    const clientCol = ths[0] as HTMLElement | undefined
+    if (latestWeek && clientCol) el.scrollLeft = latestWeek.offsetLeft - clientCol.offsetWidth
+  }, [data, weeks, weekCols.length])
   const lastRun = data?.lastRunAt ? new Date(data.lastRunAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : null
 
   return (
@@ -155,8 +168,8 @@ export default function WeeklyBalances() {
             </div>
           )}
           {!isLoading && !isError && weekCols.length > 0 && (
-            <div className="table-scroll">
-              <table className="data-table">
+            <div className="table-scroll" ref={tableScrollRef}>
+              <table className="data-table wb-table">
                 <thead>
                   <tr>
                     <th style={{ position: 'sticky', left: 0, background: 'var(--surface)', zIndex: 1 }}>Client</th>
