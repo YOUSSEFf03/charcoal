@@ -33,7 +33,7 @@ function NavItem({ to, icon, label, badge, badgeVariant = 'red', prefix = false 
   )
 }
 
-export default function Sidebar() {
+export default function Sidebar({ open = false }: { open?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
@@ -56,7 +56,7 @@ export default function Sidebar() {
   }, [])
 
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar${open ? ' open' : ''}`}>
       {/* Logo */}
       <div className="sidebar-logo">
         <div className="logo-mark">

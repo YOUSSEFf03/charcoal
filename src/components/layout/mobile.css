@@ -1,0 +1,86 @@
+/* ── Phone layout (step 1 of mobile-website-plan, 2026-12-16) ─────────────
+   Everything here is inside max-width media queries, so the computer view
+   (wider than 900px) is exactly as before. Print has its own rules in
+   index.css and is not touched. */
+
+.mobile-nav-btn { display: none; }
+.mobile-nav-backdrop { display: none; }
+
+@media (max-width: 900px) {
+  /* Sidebar becomes a drawer, opened by the ☰ button in the Topbar. */
+  .sidebar {
+    z-index: 40;
+    width: min(280px, 85vw);
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    visibility: hidden;
+  }
+  .sidebar.open {
+    transform: translateX(0);
+    visibility: visible;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.18);
+  }
+  .mobile-nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 35;
+  }
+  .sidebar .nav-item { padding: 11px 10px; font-size: 14.5px; }
+  .sidebar .user-row { padding: 11px 10px; }
+
+  /* The page uses the full width. */
+  .main { margin-left: 0; width: 100%; min-width: 0; }
+
+  .mobile-nav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin: 0 6px 0 -6px;
+    border: none;
+    background: transparent;
+    border-radius: var(--radius);
+    color: var(--text);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .mobile-nav-btn:hover, .mobile-nav-btn:active { background: var(--surface2); }
+  .mobile-nav-btn i { font-size: 22px; }
+
+  /* Top bar: less padding, buttons may wrap onto a second row. */
+  .topbar {
+    padding: 6px 12px;
+    height: auto;
+    min-height: 56px;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .topbar-left { min-width: 0; flex: 1 1 auto; }
+  .topbar-left .page-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topbar-right { flex-wrap: wrap; justify-content: flex-end; }
+
+  .content { padding: 14px 12px; }
+
+  /* Filters: search box gets its own full-width row. */
+  .filter-input { max-width: none; flex: 1 1 100%; }
+}
+
+@media (max-width: 600px) {
+  /* 16px stops iPhone Safari zooming in when you tap a box. */
+  input, select, textarea,
+  .filter-input input, .filter-select { font-size: 16px; }
+
+  /* Bigger tap targets. */
+  .btn { min-height: 38px; }
+
+  /* Name is in the menu drawer; keep the top bar short. */
+  .user-menu-name { display: none; }
+  .back-link + span { display: none; }
+}
