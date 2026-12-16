@@ -429,7 +429,7 @@ export default function Warehouse() {
                 <button className="card-action">Export</button>
               </div>
               <div className="table-scroll">
-                <table className="data-table">
+                <table className="data-table flex-cards wh-raw-cards">
                   <thead>
                     <tr>
                       <th>Lot</th>
@@ -577,7 +577,7 @@ export default function Warehouse() {
                 <button className="card-action">Export</button>
               </div>
               <div className="table-scroll">
-                <table className="data-table">
+                <table className="data-table flex-cards wh-packed-cards">
                   <thead>
                     <tr>
                       <th>Bag type</th>
@@ -937,7 +937,7 @@ export default function Warehouse() {
                 <button className="card-action">Export</button>
               </div>
               <div className="table-scroll">
-                <table className="data-table">
+                <table className="data-table flex-cards wh-hist-cards">
                   <thead>
                     <tr>
                       <th>Lot</th>

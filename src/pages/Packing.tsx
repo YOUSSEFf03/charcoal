@@ -919,7 +919,7 @@ export default function Packing() {
           </div>
 
           <div className="table-scroll">
-            <table className="data-table">
+            <table className="data-table flex-cards pk-cards">
               <thead>
                 <tr>
                   <th style={{ width: 74 }}>Time</th>
@@ -1032,7 +1032,7 @@ export default function Packing() {
               <div className="card-head">
                 <div className="card-title"><i className="ti ti-calculator" /> Cost breakdown — today</div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr) 1px repeat(2,1fr)', background: 'var(--border)', gap: 1 }}>
+              <div className="pk-cost-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr) 1px repeat(2,1fr)', background: 'var(--border)', gap: 1 }}>
                 {[
                   { label: 'Cost of goods (COGS)', value: totalCogs > 0 ? `$${totalCogs.toFixed(2)}` : '—', sub: `charcoal at cost/kg`, color: 'var(--red)' },
                   { label: 'Bag cost',              value: totalBagCost > 0 ? `$${totalBagCost.toFixed(2)}` : '—', sub: 'packaging material',  color: 'var(--accent2)' },
