@@ -204,7 +204,7 @@ export default function Dashboard() {
   return (
     <>
       <Topbar title="Dashboard">
-        <span style={{ fontSize: 12, color: 'var(--text3)', fontFamily: "'IBM Plex Mono', monospace" }}>
+        <span className="topbar-date" style={{ fontSize: 12, color: 'var(--text3)', fontFamily: "'IBM Plex Mono', monospace" }}>
           {new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         </span>
         <button className="btn" onClick={() => setNotifOpen(true)}><i className="ti ti-bell" style={{ fontSize: 15 }} /></button>

@@ -250,3 +250,27 @@
   .oa-rows td:nth-child(3) { grid-area: c; }
   .oa-rows td:nth-child(4) { grid-area: d; }
 }
+
+/* ── Top bar on phones: when its buttons wrap onto 2-3 rows it is ~190px tall,
+   so it scrolls away with the page instead of staying stuck on top. ─────── */
+@media screen and (max-width: 900px) {
+  .topbar { position: static; }
+  .topbar-date { display: none; }
+}
+
+/* ── Dashboard (step 4, 2026-12-16) ──────────────────────────────────── */
+@media screen and (max-width: 900px) {
+  /* 4 number boxes: 2 per row (index.css forces 1 column below 900px). */
+  .content .kpi-row { grid-template-columns: 1fr 1fr !important; gap: 10px; margin-bottom: 14px; }
+  .kpi { padding: 12px 14px; min-width: 0; }
+  .kpi-value { font-size: 22px; }
+  .kpi-label { letter-spacing: 0.3px; }
+  /* Raw stock | In delivery: one under the other. */
+  .grid-3-2 { grid-template-columns: 1fr; }
+  .grid-3-2 > * { min-width: 0; }
+  /* Packed stock: 2 bag types per row. */
+  .bags-grid { grid-template-columns: 1fr 1fr; }
+  .bag-cell { padding: 12px 10px; min-width: 0; }
+  .bag-size { font-size: 14px; overflow-wrap: anywhere; }
+  .bags-grid > .bag-cell:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
