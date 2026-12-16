@@ -356,7 +356,7 @@ export default function Clients() {
             </div>
             <div className="card">
               <div className="table-scroll">
-                <table className="data-table">
+                <table className="data-table flex-cards cl-cards">
                   <thead>
                     <tr>
                       <SortHeader label="Client" sortKey="name" sort={clientSort} onSort={k => toggleSort(clientSort, setClientSort, k)} />
@@ -502,7 +502,7 @@ export default function Clients() {
         {/* BALANCES */}
         {tab === 'debit' && (
           <div className="fade-up">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 14, marginBottom: 18 }}>
+            <div className="two-on-phone" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 14, marginBottom: 18 }}>
               {(() => {
                 const totalOwed = roundDp(balanceClients.reduce((acc, c) => acc + trueBalance(c), 0), 2)
                 const overdueOwed = roundDp(overdueClients.reduce((acc, c) => acc + parseFloat(c.balance), 0), 2)

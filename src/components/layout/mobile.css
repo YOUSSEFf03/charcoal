@@ -274,3 +274,84 @@
   .bag-size { font-size: 14px; overflow-wrap: anywhere; }
   .bags-grid > .bag-cell:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+
+/* ── Helpers ─────────────────────────────────────────────────────────── */
+@media screen and (max-width: 900px) {
+  .two-on-phone { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+  .two-on-phone > * { min-width: 0; }
+  /* Tab bars (Clients, client pages…) scroll sideways instead of widening the page. */
+  .tabs { padding: 0 8px; overflow-x: auto; }
+  .tab { white-space: nowrap; padding: 12px 12px; }
+}
+
+/* ── Wide tables as flexible cards (.flex-cards) ──────────────────────────
+   Row = name | amount on the first line, then a line of small items
+   (badges, dates, buttons) that wraps. Per-table classes choose the order
+   and hide columns that don't matter on a phone. The column headers (and
+   their sort buttons) are hidden on phones. */
+@media screen and (max-width: 900px) {
+  .table-scroll > .flex-cards { min-width: 0 !important; }
+  .flex-cards, .flex-cards tbody, .flex-cards tfoot { display: block; width: 100%; }
+  .flex-cards thead { display: none; }
+  .flex-cards tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  /* line break after the first line (name | amount) */
+  .flex-cards tr::after { content: ""; order: 3; flex-basis: 100%; height: 0; }
+  .flex-cards td {
+    display: block;
+    order: 10;
+    padding: 0 !important;
+    border: none !important;
+    min-width: 0 !important;
+    white-space: normal;
+  }
+  .flex-cards td[colspan] { order: 0; flex-basis: 100%; }
+  .flex-cards .ph-first { order: 1; flex: 1 1 0; font-weight: 600; }
+  .flex-cards .ph-amount { order: 2; text-align: right; font-size: 15px; }
+
+  /* Invoices: Invoice# | Client | Date | Due | Items | Progress | Total | Status | Pay button */
+  .inv-cards td:nth-child(2) { order: 1; flex: 1 1 0; font-weight: 600; }
+  .inv-cards td:nth-child(7) { order: 2; text-align: right; font-size: 15px; }
+  .inv-cards td:nth-child(8) { order: 4; }
+  .inv-cards td:nth-child(1) { order: 5; }
+  .inv-cards td:nth-child(3) { order: 6; color: var(--text3); font-size: 12px; }
+  .inv-cards td:nth-child(4), .inv-cards td:nth-child(5) { display: none; }
+  .inv-cards td:nth-child(6) { order: 8; flex-basis: 100%; }
+  .inv-cards td:nth-child(9) { order: 7; margin-left: auto; }
+  .inv-cards td:nth-child(9):empty { display: none; }
+
+  /* Clients: Client | Type | Last order | Avg | Orders | Invoiced | Balance | Currency | Status | > */
+  .cl-cards td:nth-child(1) { order: 1; flex: 1 1 0; }
+  .cl-cards td:nth-child(7) { order: 2; text-align: right; font-size: 15px; }
+  .cl-cards td:nth-child(2) { order: 4; }
+  .cl-cards td:nth-child(9) { order: 5; }
+  .cl-cards td:nth-child(3) { order: 6; font-size: 12px; color: var(--text3) !important; }
+  .cl-cards td:nth-child(3)::before { content: "last order "; }
+  .cl-cards td:nth-child(4), .cl-cards td:nth-child(5), .cl-cards td:nth-child(6),
+  .cl-cards td:nth-child(8), .cl-cards td:nth-child(10) { display: none; }
+}
+
+/* ── Balances list (.bal-row, a div grid) ─────────────────────────────── */
+@media screen and (max-width: 900px) {
+  .bal-row.head { display: none; }
+  .bal-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    grid-template-areas: "av cl bal" "av age act";
+    gap: 6px 10px;
+    padding: 12px 14px;
+  }
+  .bal-row > :nth-child(1) { grid-area: av; align-self: start; }
+  .bal-row > :nth-child(2) { grid-area: cl; min-width: 0; }
+  .bal-row > :nth-child(3), .bal-row > :nth-child(4), .bal-row > :nth-child(5) { display: none; }
+  .bal-row > :nth-child(6) { grid-area: age; justify-content: flex-start; }
+  .bal-row > :nth-child(7) { grid-area: bal; text-align: right; font-size: 15px; }
+  .bal-row > :nth-child(8) { grid-area: act; }
+  .bal-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 11px 14px; }
+  .bal-foot > :empty { display: none; }
+}

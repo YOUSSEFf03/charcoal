@@ -344,7 +344,7 @@ export default function Invoices() {
               )}
             </div>
             <div className="table-scroll">
-              <table className="data-table">
+              <table className="data-table flex-cards inv-cards">
                 <thead>
                   <tr>
                     <th>Invoice</th>

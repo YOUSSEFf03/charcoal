@@ -198,7 +198,7 @@ export default function Balances() {
         </div>
 
         {/* Two columns: by type + oldest */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 14, marginBottom: 18 }}>
+        <div className="stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 14, marginBottom: 18 }}>
           <div className="card">
             <div className="card-head">
               <div className="card-title"><i className="ti ti-chart-bar" /> Owed by client type</div>
