@@ -82,5 +82,114 @@
 
   /* Name is in the menu drawer; keep the top bar short. */
   .user-menu-name { display: none; }
-  .back-link + span { display: none; }
+}
+
+/* ── Shared helpers (step 3/4) ───────────────────────────────────────────
+   .stack-on-phone: put on a page's inline grid (style gridTemplateColumns)
+   to make it one column below 900px. !important beats the inline style. */
+@media (max-width: 900px) {
+  #root, .app-shell { min-width: 0; }
+  .stack-on-phone { grid-template-columns: 1fr !important; }
+  .stack-on-phone > * { min-width: 0; }
+  /* Side summaries (order preview, payment receipt) sit under the form. */
+  .stack-on-phone > .summary, .stack-on-phone > .receipt { position: static; }
+  /* Payment's summary shares the .receipt class with the delivery-receipt
+     card (max-width 280px, padding, dashed border): undo that here. */
+  .stack-on-phone > .receipt { max-width: none; padding: 0; margin: 0; border-style: solid; font-size: inherit; }
+}
+
+/* ── New order / Edit order (step 4, 2026-12-16) ─────────────────────── */
+@media (max-width: 900px) {
+  /* Bag line: bag type on its own row, then qty / kg / price, then total + ✕ */
+  .line-row { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .line-row > :first-child { grid-column: 1 / -1; }
+  .line-row > :nth-child(5) { grid-column: 1 / 3; }
+  .line-row .line-total { text-align: left; }
+  .line-row > .line-del { justify-self: end; }
+  /* Kg line: lot on its own row, qty | price, total | ✕ */
+  .kg-line-row { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+  .kg-line-row > :first-child { grid-column: 1 / -1; }
+  .kg-line-row > :nth-child(4) > div { text-align: left !important; }
+  .kg-line-row > button { justify-self: end; }
+  .form-card { padding: 14px; }
+}
+
+/* ── Log payment (step 4, 2026-12-16) ───────────────────────────────── */
+@media (max-width: 900px) {
+  .pay-hero { grid-template-columns: 1fr 1fr; gap: 14px; padding: 16px; }
+  .pay-hero .mono { display: none; }
+  .pay-hero h1 { grid-column: 1 / -1; }
+  .hero-stat { padding-left: 0; border-left: none; min-width: 0; }
+  .hero-stat .v { font-size: 19px; }
+
+  .client-switch { padding: 10px 12px; gap: 10px; }
+  .switch-info { min-width: 0; }
+  .switch-info select { width: 100%; max-width: 100%; }
+  .switch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .switch-balance { font-size: 15px; flex-shrink: 0; }
+
+  .amount-card { padding: 16px; }
+  .amount-row { gap: 8px; }
+  .amount-sym { font-size: 28px; }
+  .amount-input { font-size: 44px; letter-spacing: -1.5px; min-width: 0; }
+  .amount-foot { flex-wrap: wrap; gap: 6px 16px; }
+  .amount-foot > span[style] { margin-left: 0 !important; }
+
+  .method { padding: 12px 6px; text-align: center; }
+  .method .sub { font-size: 10px; }
+
+  /* "Apply to invoices" rows become small cards:
+       ☐ | invoice + due  | outstanding
+         | what was sold (both columns)
+         | status         | amount applied   */
+  .apply-row.head { display: none; }
+  .apply-row {
+    grid-template-columns: 24px 1fr auto;
+    grid-template-areas: "chk inv amt" "chk item item" "chk age apply";
+    gap: 6px 10px;
+    padding: 12px;
+    align-items: start;
+  }
+  .apply-row > :nth-child(1) { grid-area: chk; margin-top: 2px; }
+  .apply-row > :nth-child(2) { grid-area: inv; }
+  .apply-row > :nth-child(3) { grid-area: item; }
+  .apply-row > :nth-child(4) { grid-area: amt; text-align: right; font-weight: 600; }
+  .apply-row > :nth-child(5) { grid-area: age; text-align: left !important; align-self: center; }
+  .apply-row > :nth-child(6) { grid-area: apply; width: 120px; }
+  .apply-foot { flex-wrap: wrap; gap: 4px 12px; }
+}
+
+/* ── Orders list (step 4, 2026-12-16) ───────────────────────────────────
+   Card: name/details use the full width; price + buttons move to a row
+   underneath (they were a 160px column on the right). */
+@media (max-width: 900px) {
+  .order-card-inner { display: grid; grid-template-columns: 4px minmax(0, 1fr); }
+  .order-stripe { grid-row: 1 / span 2; }
+  .order-body { padding: 12px 14px 8px; min-width: 0; }
+  .order-head { gap: 8px; }
+  .order-right {
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+    padding: 8px 14px 10px;
+    border-left: none;
+    border-top: 1px dashed var(--border);
+    gap: 10px;
+  }
+  .order-right .order-total { text-align: left; }
+}
+
+/* ── Order detail (step 4, 2026-12-16) ───────────────────────────────── */
+@media (max-width: 900px) {
+  .page-header { flex-direction: column; gap: 14px; }
+  .page-header h1 { font-size: 19px; }
+  .order-kpis { min-width: 0 !important; width: 100%; }
+  /* Line items: name on its own row, then qty | price | total. */
+  .order-items-head { display: none !important; }
+  .order-item-row { grid-template-columns: 1fr 1fr 1fr !important; gap: 4px 10px !important; padding: 12px 14px; }
+  .order-item-row > :first-child { grid-column: 1 / -1; }
+  .order-item-row > .num:nth-child(2) { text-align: left; }
+  .card-head { flex-wrap: wrap; gap: 8px; }
+  /* Edit order preview: long bag names wrap instead of pushing the price out. */
+  .summary .sum-body span { min-width: 0; overflow-wrap: anywhere; }
 }

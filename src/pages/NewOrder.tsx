@@ -264,7 +264,7 @@ export default function NewOrder() {
       </Topbar>
 
       <div className="content">
-        <div style={{ display: 'grid', gridTemplateColumns: '1.7fr 1fr', gap: 14, alignItems: 'start' }}>
+        <div className="stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1.7fr 1fr', gap: 14, alignItems: 'start' }}>
 
           {/* ── LEFT ────────────────────────────────────────────────────── */}
           <div className="stack">
@@ -460,6 +460,7 @@ export default function NewOrder() {
                   {kgLines.map(l => {
                     return (
                       <div
+                        className="kg-line-row"
                         key={l.id}
                         style={{
                           display: 'grid',

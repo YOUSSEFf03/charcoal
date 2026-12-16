@@ -43,7 +43,7 @@ export default function Layout() {
 
   return (
     <MobileNavContext.Provider value={nav}>
-      <div style={{ display: 'flex', flex: 1 }}>
+      <div className="app-shell" style={{ display: 'flex', flex: 1 }}>
         <Sidebar open={navOpen} />
         {navOpen && <div className="mobile-nav-backdrop" onClick={() => setNavOpen(false)} />}
         <div className="main">

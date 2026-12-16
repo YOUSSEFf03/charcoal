@@ -176,7 +176,7 @@ export default function Payment() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1.7fr 1fr', gap: 14, alignItems: 'start' }}>
+        <div className="stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1.7fr 1fr', gap: 14, alignItems: 'start' }}>
           <div className="stack">
 
             {/* Amount */}
@@ -300,7 +300,7 @@ export default function Payment() {
             {/* Date & notes */}
             <div className="field-card">
               <div className="field-card-head">date &amp; reference</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div className="stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <div className="field">
                   <label className="field-label">Payment date</label>
                   <input className="input" type="date" value={payDate} onChange={e => setPayDate(e.target.value)} />

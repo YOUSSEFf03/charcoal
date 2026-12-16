@@ -203,7 +203,7 @@ export default function OrderDetail() {
               {order.location && <span className="meta-row"><i className="ti ti-map-pin" /> {order.location.name}</span>}
             </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, minWidth: 300 }}>
+          <div className="order-kpis" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, minWidth: 300 }}>
             <div className="kpi-tile">
               <div className="kpi-tile-label">{isBagOrder ? 'Total bags' : 'Total weight'}</div>
               <div className="kpi-tile-value">
@@ -223,7 +223,7 @@ export default function OrderDetail() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 14 }}>
+        <div className="stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 14 }}>
 
           {/* LEFT */}
           <div className="stack">
@@ -236,7 +236,7 @@ export default function OrderDetail() {
                   {isBagOrder ? 'Bag order' : 'KG order'}
                 </span>
               </div>
-              <div style={{ background: 'var(--surface2)', display: 'grid', gridTemplateColumns: '1fr 130px 120px 120px', gap: 12, padding: '7px 18px', fontSize: 11, fontFamily: "'IBM Plex Mono',monospace", color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.6px', borderBottom: '1px solid var(--border)' }}>
+              <div className="order-items-head" style={{ background: 'var(--surface2)', display: 'grid', gridTemplateColumns: '1fr 130px 120px 120px', gap: 12, padding: '7px 18px', fontSize: 11, fontFamily: "'IBM Plex Mono',monospace", color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.6px', borderBottom: '1px solid var(--border)' }}>
                 <span>Charcoal</span>
                 <span style={{ textAlign: 'right' }}>Qty</span>
                 <span style={{ textAlign: 'right' }}>{isBagOrder ? 'Price / bag' : 'Price / kg'}</span>
@@ -248,7 +248,7 @@ export default function OrderDetail() {
                   const lineKg = bt ? l.quantity * parseFloat(bt.nominalKg) : 0
                   const lineTotal = l.quantity * pricePerUnit
                   return (
-                    <div className="item-row" key={l.id} style={{ display: 'grid', gridTemplateColumns: '1fr 130px 120px 120px', gap: 12 }}>
+                    <div className="item-row order-item-row" key={l.id} style={{ display: 'grid', gridTemplateColumns: '1fr 130px 120px 120px', gap: 12 }}>
                       <div>
                         <div style={{ fontWeight: 500 }}>{bt?.name ?? l.bagTypeId}</div>
                         <div className="meta">{order.charcoalType} · Grade {order.grade}</div>
@@ -260,7 +260,7 @@ export default function OrderDetail() {
                   )
                 })
               ) : (
-                <div className="item-row" style={{ display: 'grid', gridTemplateColumns: '1fr 130px 120px 120px', gap: 12 }}>
+                <div className="item-row order-item-row" style={{ display: 'grid', gridTemplateColumns: '1fr 130px 120px 120px', gap: 12 }}>
                   <div>
                     <div style={{ fontWeight: 500 }}>
                       {order.charcoalType} · Grade {order.grade}

@@ -282,7 +282,7 @@ export default function EditOrder() {
       </Topbar>
 
       <div className="content">
-        <div style={{ display: 'grid', gridTemplateColumns: '1.7fr 1fr', gap: 14, alignItems: 'start' }}>
+        <div className="stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1.7fr 1fr', gap: 14, alignItems: 'start' }}>
 
           {/* ── LEFT ────────────────────────────────────────────────────── */}
           <div className="stack">
@@ -509,6 +509,7 @@ export default function EditOrder() {
                       reconstruct — this dropdown is a convenience over current stock,
                       not a record of which lot the order actually came from. */}
                   <div
+                    className="kg-line-row"
                     style={{
                       display: 'grid',
                       gridTemplateColumns: '2.2fr 1fr 1fr 1fr',
