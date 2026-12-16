@@ -621,7 +621,7 @@ export default function ContainerDetail() {
           )}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 14 }}>
+        <div className="stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 14 }}>
 
           {/* LEFT COLUMN */}
           <div className="stack">
@@ -635,7 +635,7 @@ export default function ContainerDetail() {
                 </button>
               </div>
               <div className="table-scroll">
-                <table className="data-table">
+                <table className="data-table flex-cards cpl-cards">
                   <thead>
                     <tr>
                       <th>Charcoal</th>

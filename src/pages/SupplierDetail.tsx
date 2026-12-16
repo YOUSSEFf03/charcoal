@@ -359,7 +359,7 @@ export default function SupplierDetail() {
           <>
 
         {/* ── HERO: outstanding balance is the star ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 20, alignItems: 'stretch', marginBottom: 16 }}>
+        <div className="stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 20, alignItems: 'stretch', marginBottom: 16 }}>
 
           {/* Left: supplier identity */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -413,7 +413,7 @@ export default function SupplierDetail() {
         </div>
 
         {/* ── SECONDARY KPIs (smaller) ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 16 }}>
+        <div className="two-on-phone" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 16 }}>
           {[
             { label: 'Total kg received', value: totalKgReceived > 0 ? `${totalKgReceived.toLocaleString(undefined, { maximumFractionDigits: 0 })} kg` : '—', sub: 'all time' },
             { label: 'In stock', value: totalKgRemaining > 0 ? `${totalKgRemaining.toLocaleString(undefined, { maximumFractionDigits: 0 })} kg` : '—', sub: `${supplier?.activeLotCount ?? 0} active lots` },
@@ -428,7 +428,7 @@ export default function SupplierDetail() {
           ))}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 14 }}>
+        <div className="stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 14 }}>
 
           {/* LEFT */}
           <div className="stack">
@@ -446,7 +446,7 @@ export default function SupplierDetail() {
                 <div className="empty">No stock lots found for this supplier</div>
               ) : (
                 <div className="table-scroll">
-                  <table className="data-table">
+                  <table className="data-table flex-cards sct-cards">
                     <thead>
                       <tr>
                         <th>Charcoal type</th>
@@ -500,7 +500,7 @@ export default function SupplierDetail() {
               {!containersQ.isLoading && containers.length > 0 && (
                 <>
                   <div className="table-scroll">
-                    <table className="data-table" style={{ borderBottom: '1px solid var(--border)' }}>
+                    <table className="data-table flex-cards ssh-cards" style={{ borderBottom: '1px solid var(--border)' }}>
                       <thead>
                         <tr>
                           <th style={{ width: 120 }}>Arrived</th>
@@ -567,7 +567,7 @@ export default function SupplierDetail() {
               )}
               {!paymentsQ.isLoading && payments.length > 0 && (
                 <div className="table-scroll">
-                  <table className="data-table">
+                  <table className="data-table flex-cards spm-cards">
                     <thead>
                       <tr>
                         <th style={{ width: 120 }}>Date</th>
@@ -769,7 +769,7 @@ export default function SupplierDetail() {
             </div>
 
             <div className="card">
-              <table className="data-table stmt-table">
+              <table className="data-table stmt-table stmt-cards sstmt-cards">
                 <thead><tr>
                   <th style={{ width: 120 }}>Date</th><th style={{ width: 100 }}>Source</th><th style={{ width: 90 }}>Ref</th><th>Description</th>
                   <th className="right" style={{ width: 120 }}>Debit</th><th className="right" style={{ width: 120 }}>Credit</th>

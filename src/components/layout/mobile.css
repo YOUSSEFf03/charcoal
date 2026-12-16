@@ -566,3 +566,71 @@
   .sum-cell { padding: 12px 14px; min-width: 0; }
   .sum-value { font-size: 18px; }
 }
+
+/* ── Containers (step 4, 2026-12-16) ──────────────────────────────────── */
+@media screen and (max-width: 900px) {
+  /* Container card: ETA + countdown move from a narrow right column to a
+     strip under the card (ETA left, countdown right). Stripe spans both. */
+  .ctr-card-inner { display: grid; grid-template-columns: 4px minmax(0, 1fr); }
+  .ctr-status-stripe { grid-row: 1 / span 2; width: auto; }
+  .ctr-body { padding: 12px 14px; min-width: 0; }
+  .ctr-right { flex-direction: row; align-items: center; min-width: 0; border-left: none; border-top: 1px solid var(--border); padding: 8px 14px; gap: 10px; }
+  .ctr-right:empty { display: none; }
+
+  /* Product lines (New container, container detail):
+     Type full width, then grade | supplier, paid | gift bags, kg/bag | $/ton, ✕ */
+  .pline-row { grid-template-columns: 1fr 1fr; }
+  .pline-row > :first-child { grid-column: 1 / -1; }
+  .pline-row > .line-del { grid-column: 1 / -1; width: 100%; }
+  .pline-row > * { min-width: 0; }
+  .status-step { min-width: 0; }
+}
+
+/* ── Container detail + Supplier detail (step 4, 2026-12-16) ──────────── */
+@media screen and (max-width: 900px) {
+  /* Product lines: Charcoal | Paid bags | Kg/bag | $/ton | Tonnage | All-in $/kg | Actions */
+  .cpl-cards td:nth-child(1) { order: 1; flex: 1 1 0; }
+  .cpl-cards td:nth-child(6) { order: 2; font-size: 15px; }
+  .cpl-cards td:nth-child(6)::after { content: " /kg all-in"; font-size: 11px; color: var(--text3); font-weight: 400; }
+  .cpl-cards td:nth-child(2) { order: 4; }
+  .cpl-cards td:nth-child(2)::after { content: " bags"; color: var(--text3); }
+  .cpl-cards td:nth-child(3) { order: 5; }
+  .cpl-cards td:nth-child(3)::after { content: " kg/bag"; }
+  .cpl-cards td:nth-child(4) { order: 6; }
+  .cpl-cards td:nth-child(4)::after { content: " /ton"; color: var(--text3); }
+  .cpl-cards td:nth-child(5) { order: 7; }
+  .cpl-cards td:nth-child(5)::after { content: " t"; color: var(--text3); }
+  .cpl-cards td:nth-child(7) { order: 8; margin-left: auto; }
+
+  /* Supplier: charcoal we bought: Type | Grade | Total received | In stock */
+  .sct-cards td:nth-child(1) { order: 1; flex: 1 1 0; }
+  .sct-cards td:nth-child(4) { order: 2; font-size: 15px; }
+  .sct-cards td:nth-child(4)::after { content: " in stock"; font-size: 11px; color: var(--text3); font-weight: 400; }
+  .sct-cards td:nth-child(2) { order: 4; }
+  .sct-cards td:nth-child(3) { order: 5; }
+  .sct-cards td:nth-child(3)::before { content: "received "; color: var(--text3); }
+  /* Shipments: Arrived | Container # | Status | > */
+  .ssh-cards td:nth-child(2) { order: 1; flex: 1 1 0; }
+  .ssh-cards td:nth-child(3) { order: 2; }
+  .ssh-cards td:nth-child(1) { order: 4; }
+  .ssh-cards td:nth-child(4) { display: none; }
+  /* Money we sent: Date | Method | Note | Logged by | Amount */
+  .spm-cards td:nth-child(1) { order: 1; flex: 1 1 0; }
+  .spm-cards td:nth-child(5) { order: 2; font-size: 15px; }
+  .spm-cards td:nth-child(2) { order: 4; }
+  .spm-cards td:nth-child(3) { order: 5; }
+  .spm-cards td:nth-child(4) { order: 6; margin-left: auto; }
+
+  /* Supplier statement: like the client one, plus a Source column (2nd) */
+  .sstmt-cards tbody tr { grid-template-areas: "desc desc amt" "date ref bal" "src src src"; }
+  .sstmt-cards tbody td:nth-child(2) { grid-area: src; font-size: 11.5px; }
+  .sstmt-cards tbody td:nth-child(3) { grid-area: ref; font-size: 11.5px; }
+  .sstmt-cards tbody td:nth-child(4) { grid-area: desc; font-size: 13.5px; text-align: left; font-weight: 400; }
+  .sstmt-cards tbody td:nth-child(4)::before { content: none; }
+  .sstmt-cards tbody td:nth-child(5), .sstmt-cards tbody td:nth-child(6) { grid-area: amt; text-align: right; font-weight: 600; font-size: 14px; }
+  .sstmt-cards tbody td:nth-child(5)::before { content: none; }
+  .sstmt-cards tbody td:nth-child(6)::before { content: "−"; color: inherit; }
+  .sstmt-cards tbody td:nth-child(7) { grid-area: bal; text-align: right; font-size: 12px; }
+  .sstmt-cards tbody td:nth-child(7)::before { content: "bal "; color: var(--text3); font-weight: 400; }
+  .sstmt-cards tbody td[colspan] { grid-column: 1 / -1; grid-area: auto; }
+}

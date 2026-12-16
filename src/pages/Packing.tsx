@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import Topbar from '../components/layout/Topbar'
 import { usePackingSessions, usePackingSession, useCreatePackingSession, useUpdatePackingSession } from '../hooks/usePacking'
 import { useStockLots } from '../hooks/useWarehouse'
@@ -221,7 +221,17 @@ export default function Packing() {
     }
   }
 
-  const todayIso = toDateOnlyString(new Date())
+  // Clock for the entry header and the "Today's entries" day label. Both
+  // were fixed placeholder text ("Thu 22 May · 14:42"), fixed 2026-12-16.
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 30_000)
+    return () => clearInterval(t)
+  }, [])
+  const stampLabel = `${now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+  const dayLabel = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '').toUpperCase()
+
+  const todayIso = toDateOnlyString(now)
   const entries: Entry[] = (sessionsQ.data?.data ?? []).filter(s => (s.date ?? '').slice(0, 10) === todayIso).map(toEntry)
 
   const updateSession = useUpdatePackingSession()
@@ -744,7 +754,7 @@ export default function Packing() {
               Add packing entry
               <small>pick the bag · list the charcoal lots used · we'll compute the waste</small>
             </h2>
-            <span className="pack-stamp">Thu 22 May · 14:42</span>
+            <span className="pack-stamp">{stampLabel}</span>
           </div>
 
           {/* Worker selector */}
@@ -913,7 +923,7 @@ export default function Packing() {
             <h3>
               <i className="ti ti-list" style={{ fontSize: 16, color: 'var(--text2)' }} />
               Today's entries
-              <span className="day">THURSDAY 22 MAY 2026</span>
+              <span className="day">{dayLabel}</span>
             </h3>
             <span style={{ fontSize: 12, color: 'var(--text3)', fontFamily: "'IBM Plex Mono',monospace" }}>newest first</span>
           </div>
