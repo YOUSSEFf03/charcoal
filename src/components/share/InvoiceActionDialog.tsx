@@ -3,6 +3,9 @@ import { DocumentActionDialog } from './DocumentActionDialog'
 import { invoiceQuery } from './documentQueries'
 import { InvoiceDocument, INVOICE_PAPER_WIDTH_MM } from '../documents/InvoiceDocument'
 import { loadDocCompany } from '../../lib/companyInfo'
+import { api } from '../../lib/api'
+import { bagKgMap } from '../../lib/genericProduct'
+import type { BagType } from '../../types/api'
 import { clientPhoneContacts } from '../../lib/share/contacts'
 import { openPrintRoute } from '../../lib/share/printRoute'
 import { renderElementToPdfFile } from '../../lib/share/renderDocument'
@@ -37,12 +40,18 @@ function Body({ open, onClose, invoiceId, displayId }: InvoiceActionDialogProps)
 
   const buildFile = async (l: ReceiptLang) => {
     const lang = toDocLang(l)
-    const [invoice, company] = await Promise.all([
+    const [invoice, company, bagTypes] = await Promise.all([
       qc.fetchQuery({ ...invoiceQuery(invoiceId), staleTime: 30_000 }),
       loadDocCompany(),
+      // Bag sizes for the product column (same cache as useBagTypes); on failure sizes come from the bag names.
+      qc.fetchQuery({
+        queryKey: ['bag-types'],
+        queryFn: async () => (await api.get<{ data: BagType[] }>('/bag-types?limit=100')).data.data,
+        staleTime: 60_000,
+      }).catch(() => undefined),
     ])
     return renderElementToPdfFile(
-      <div className="ivp-pdf"><InvoiceDocument invoice={invoice} lang={lang} company={company} /></div>,
+      <div className="ivp-pdf"><InvoiceDocument invoice={invoice} lang={lang} company={company} bagKgById={bagKgMap(bagTypes)} /></div>,
       `Invoice ${invoice.displayId ?? invoice.id}${lang === 'ar' ? ' (AR)' : ''}.pdf`,
       // 150mm = 567px: one 150 x 210 mm page, the same as the printed sheet.
       { widthPx: 567, paperWidthMm: INVOICE_PAPER_WIDTH_MM },

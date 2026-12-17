@@ -2,6 +2,8 @@
 import { useParams } from 'react-router-dom'
 import { useInvoice } from '../hooks/useInvoices'
 import { useCompanyInfo } from '../hooks/useSettings'
+import { useBagTypes } from '../hooks/useBagTypes'
+import { bagKgMap } from '../lib/genericProduct'
 import { toDocCompany } from '../lib/companyInfo'
 import { useDocLang } from '../lib/i18n/useDocLang'
 import { DocLangToggle } from '../components/ui/DocLangToggle'
@@ -26,8 +28,10 @@ export default function InvoicePrint() {
   const [lang, setLang] = useDocLang('en')
   const { data: invoice, isLoading, isError, error } = useInvoice(id ?? '')
   const companyQ = useCompanyInfo()
+  // Bag sizes for the product column; if the list can't load, sizes come from the bag names.
+  const bagTypesQ = useBagTypes()
 
-  if (isLoading || companyQ.isLoading) {
+  if (isLoading || companyQ.isLoading || bagTypesQ.isLoading) {
     return (
       <div style={{ minHeight: '100vh', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div
@@ -81,7 +85,7 @@ export default function InvoicePrint() {
         </div>
       </div>
 
-      <InvoiceDocument invoice={invoice} lang={lang} company={toDocCompany(companyQ.data)} />
+      <InvoiceDocument invoice={invoice} lang={lang} company={toDocCompany(companyQ.data)} bagKgById={bagKgMap(bagTypesQ.data)} />
 
       <style>{`
         @page { size: 150mm 210mm; margin: 0; }

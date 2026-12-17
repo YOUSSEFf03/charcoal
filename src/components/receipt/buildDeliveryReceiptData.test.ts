@@ -20,17 +20,20 @@ const order = (over: Partial<ClientOrderDetail> = {}) => ({
   ...over,
 }) as unknown as ClientOrderDetail
 
-describe('buildDeliveryReceiptData — Arabic product name', () => {
-  const names = [{ name: 'Oak', nameAr: 'سنديان' }, { name: 'de2', nameAr: '' }]
+describe('buildDeliveryReceiptData — product name', () => {
+  const names = [{ name: 'Oak', nameAr: 'سنديان' }]
 
-  it('uses the name from Settings, ignoring case and extra spaces', () => {
-    const data = buildDeliveryReceiptData(order({ charcoalType: ' oak ' }), [], 'bilingual', names)
-    expect(data.items[0].descriptionAr).toBe('سنديان')
+  it('never prints the real product: every line says "Charcoal products" / "منتجات الفحم"', () => {
+    const data = buildDeliveryReceiptData(order({ charcoalType: 'Oak' }), [], 'bilingual', names)
+    expect(data.items[0].descriptionEn).toBe('Charcoal products')
+    expect(data.items[0].descriptionAr).toBe('منتجات الفحم')
+    expect(JSON.stringify(data)).not.toMatch(/Oak|سنديان/)
   })
 
-  it('shows English only when the product has no Arabic name or the names are unavailable', () => {
-    expect(buildDeliveryReceiptData(order({ charcoalType: 'de2' }), [], 'ar', names).items[0].descriptionAr).toBeUndefined()
-    expect(buildDeliveryReceiptData(order(), [], 'ar').items[0].descriptionAr).toBeUndefined()
+  it('keeps the bag size in the type/size column', () => {
+    const o = order({ bagTypeId: 'b1', bagType: { nominalKg: '10' }, bagLines: [{ bagTypeId: 'b1', quantity: 3 }] } as never)
+    const data = buildDeliveryReceiptData(o, [{ id: 'b1', nominalKg: '10' }], 'en')
+    expect(data.items[0]).toMatchObject({ descriptionEn: 'Charcoal products', typeSize: '10 KG', quantity: 3 })
   })
 })
 

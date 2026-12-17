@@ -21,8 +21,10 @@ export const INVOICE_PAPER_WIDTH_MM = 150
  * numbers/refs/dates LTR-isolated. Optional details (due date, order ref,
  * location, phone, company contacts) are left out when missing, never "—".
  * All amounts are the server's values; nothing is recalculated.
+ * Product column: always "Charcoal products" (+ bag size), never the real
+ * product (lib/genericProduct.ts). `bagKgById` gives the bag sizes.
  */
-export function InvoiceDocument({ invoice, lang, company }: { invoice: InvoiceDetail; lang: DocLang; company: DocCompany }) {
+export function InvoiceDocument({ invoice, lang, company, bagKgById }: { invoice: InvoiceDetail; lang: DocLang; company: DocCompany; bagKgById?: Map<string, number> }) {
   const ar = lang === 'ar'
   const fmtDate = (iso: string) => fmtDocDate(lang, iso)
   const displayRef = invoice.displayId ?? invoice.id
@@ -87,7 +89,7 @@ export function InvoiceDocument({ invoice, lang, company }: { invoice: InvoiceDe
         </thead>
         <tbody>
           {invoice.lines.map((line, i) => {
-            const v = invoiceLineView(lang, line)
+            const v = invoiceLineView(lang, line, bagKgById)
             return (
               <tr key={i}>
                 <td className="ivp-c-no"><Ltr lang={lang}>{i + 1}</Ltr></td>

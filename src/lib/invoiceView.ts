@@ -5,10 +5,11 @@
 import type { DocLang } from './i18n/docLang'
 import { unitLabel } from './i18n/docFormat'
 import { trimQuantity } from './statementDescription'
+import { bagKg, genericBagProduct, genericProduct } from './genericProduct'
 import type { InvoiceLineItem } from './types'
 
 export interface InvoiceLineView {
-  /** Product as stored on the line (KG description snapshot or bag type name). */
+  /** Always the generic "Charcoal products" (+ bag size) — never the real product. */
   product: string
   /** Quantity with its unit, e.g. "500 كغ" / "14 كيس". */
   quantity: string
@@ -23,17 +24,23 @@ const optMoney2 = (n: string | number | null | undefined) =>
   n === null || n === undefined || n === '' || !Number.isFinite(Number(n)) ? null : money2(n)
 
 /** One invoice line split into labelled parts for the structured Arabic layout. */
-export function invoiceLineView(lang: DocLang, line: InvoiceLineItem): InvoiceLineView {
+/**
+ * The product column never shows the real product (lib/genericProduct.ts):
+ * KG lines say "Charcoal products", bag lines "Charcoal products – 10 KG".
+ * @param bagKgById bag type id -> nominal kg (from the bag type list); without
+ *   it the size is read from the bag type name when it has one.
+ */
+export function invoiceLineView(lang: DocLang, line: InvoiceLineItem, bagKgById?: Map<string, number>): InvoiceLineView {
   if (line.saleUnit === 'KG') {
     return {
-      product: line.description,
+      product: genericProduct(lang),
       quantity: `${trimQuantity(line.kgQuantity)} ${unitLabel(lang, 'KG')}`,
       unitPrice: optMoney2(line.pricePerKg),
       total: money2(line.lineTotal),
     }
   }
   return {
-    product: line.bagTypeName,
+    product: genericBagProduct(lang, bagKg(line.bagTypeId, line.bagTypeName, bagKgById)),
     quantity: `${line.qty} ${unitLabel(lang, 'BAG')}`,
     unitPrice: optMoney2(line.pricePerBag),
     total: money2(line.lineTotal),

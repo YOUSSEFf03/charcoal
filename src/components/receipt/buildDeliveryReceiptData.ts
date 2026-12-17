@@ -2,7 +2,8 @@ import type { ClientOrderDetail } from '../../lib/types'
 import type { ReceiptLang } from '../../lib/i18n/docLang'
 import { t } from '../../lib/i18n/docLabels'
 import { unitLabel } from '../../lib/i18n/docFormat'
-import { productNameAr, type ProductName } from '../../lib/productNames'
+import type { ProductName } from '../../lib/productNames'
+import { GENERIC_PRODUCT_AR, GENERIC_PRODUCT_EN } from '../../lib/genericProduct'
 import { firstAddress } from '../../lib/clientAddress'
 import type { DeliveryReceiptData, DeliveryReceiptItem } from './DeliveryReceiptDocument'
 
@@ -18,14 +19,17 @@ export interface ReceiptBagType {
  * bag type vs by-weight branching and figures). Shared by the print route and
  * the PDF share/download path so both render identical data.
  *
- * @param productNames Arabic names from Settings → Products; a product with
- *   none shows its English name only.
+ * Every line says "Charcoal products" / "منتجات الفحم", never the real
+ * product (lib/genericProduct.ts); the bag size / grade column stays.
+ *
+ * @param _productNames no longer used (the receipt prints no product names);
+ *   kept so the callers don't change.
  */
 export function buildDeliveryReceiptData(
   order: ClientOrderDetail,
   bagTypes: ReceiptBagType[],
   lang: ReceiptLang,
-  productNames: ProductName[] = [],
+  _productNames: ProductName[] = [],
 ): DeliveryReceiptData {
   const isBagOrder = !!order.bagTypeId
   const pricePerUnit = parseFloat(order.pricePerBag)
@@ -78,7 +82,10 @@ export function buildDeliveryReceiptData(
     })
   }
 
-  for (const it of items) it.descriptionAr = productNameAr(productNames, it.descriptionEn)
+  for (const it of items) {
+    it.descriptionEn = GENERIC_PRODUCT_EN
+    it.descriptionAr = GENERIC_PRODUCT_AR
+  }
 
   const orderDisplay = order.displayId ?? `#${order.id.slice(0, 8).toUpperCase()}`
   // Delivery address: the shipment being delivered when the order routes

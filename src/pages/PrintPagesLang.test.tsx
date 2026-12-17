@@ -136,8 +136,9 @@ describe('DeliveryReceiptPrint languages', () => {
     expect(within(page).getByText('اسم الصنف')).toBeTruthy()
     expect(page.textContent).not.toContain('DELIVERY RECEIPT')
     expect(page.querySelector('td.dr-c-unit')!.textContent).toBe('كيس')
-    // English charcoal type is the fallback (glossary Arabic is intentionally empty).
-    expect(page.textContent).toContain('Restaurant Grade')
+    // The real product is never printed: every line says "منتجات الفحم".
+    expect(page.textContent).toContain('منتجات الفحم')
+    expect(page.textContent).not.toContain('Restaurant Grade')
     const bdis = page.querySelectorAll('bdi[dir="ltr"]')
     expect(bdis.length).toBeGreaterThan(5)
     expect(page.querySelector('.dr-c-qty bdi')!.textContent).toBe('3')
@@ -222,7 +223,8 @@ describe('InvoicePrint languages', () => {
     const card = container.querySelector('.ivp') as HTMLElement
     expect(within(card).getByText('رشعين - الطريق الرئيسي')).toBeTruthy()
     expect(within(card).getByText('البيان')).toBeTruthy()
-    expect(within(card).getByText('5kg bag')).toBeTruthy()
+    expect(within(card).getByText('منتجات الفحم – 5 كغ')).toBeTruthy()
+    expect(card.textContent).not.toContain('5kg bag')
     expect(card.querySelector('tbody tr')!.textContent).toContain('3 كيس')
     expect(within(card).getByText('مبلغ مستحق على العميل')).toBeTruthy()
     expect(within(card).queryByText('الهاتف')).toBeNull()
