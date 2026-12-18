@@ -89,10 +89,10 @@ export class StockLotsController {
     return this.stockLotsService.create(dto, user.userId);
   }
 
-  @ApiOperation({ summary: 'Correct a local (direct) purchase, owner only. Type/grade only while unused; kg never below what is used.' })
+  @ApiOperation({ summary: 'Correct a local (direct) purchase, owner only. Grade only while unused; kg never below what is used.' })
   @ApiResponse({ status: 200, description: 'Updated' })
   @ApiResponse({ status: 400, description: 'Not a direct lot, or invalid kg/cost' })
-  @ApiResponse({ status: 409, description: 'LOT_IN_USE: type/grade change on a used lot' })
+  @ApiResponse({ status: 409, description: 'LOT_IN_USE: grade change on a used lot' })
   @Patch(':id')
   @Roles('owner')
   update(

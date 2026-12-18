@@ -850,7 +850,7 @@ export class StockExitsService {
       }
       const byKg = !!exit.lotId;
       const line = exit.lotId
-        ? (lines.find((l) => l.saleUnit === 'KG' && exit.lot && l.description === `${exit.lot.charcoalType} Grade ${exit.lot.grade}`)
+        ? (lines.find((l) => l.saleUnit === 'KG' && exit.lot && ((l.charcoalType === exit.lot.charcoalType && l.grade === exit.lot.grade) || l.description === `${exit.lot.charcoalType} Grade ${exit.lot.grade}`))
           ?? lines.find((l) => l.saleUnit === 'KG'))
         : lines.find((l) => l.bagTypeId === exit.bagTypeId);
       if (!line) return sum;

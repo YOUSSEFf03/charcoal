@@ -230,8 +230,9 @@ export class StockLotsService {
    * Correct a local purchase (PATCH /stock-lots/:id, owner only).
    * - kgReceived: kgRemaining moves by the same difference; rejected if that would
    *   take it below 0 (i.e. below what was already packed/sold/used).
-   * - charcoalType / grade: only while the lot is unused, because once it has been
-   *   packed or sold, history already reports it under the old type.
+   * - charcoalType (the item's name): always; see renameLot() for what follows it.
+   * - grade: only while the lot is unused, because once it has been packed or
+   *   sold, history already reports it under the old grade.
    * - supplierId / costPerKg / dateReceived / notes: always. The supplier balance
    *   and statement are computed live from the lot, so they follow the fix.
    */
@@ -252,14 +253,18 @@ export class StockLotsService {
     const updated = await this.prisma.$transaction(async (tx) => {
       const { lot, used } = await this.lockDirectLot(tx, id);
 
-      const typeChanged =
-        (dto.charcoalType !== undefined && dto.charcoalType.trim() !== lot.charcoalType) ||
-        (dto.grade !== undefined && dto.grade !== lot.grade);
-      if (typeChanged && used) {
+      const newName = dto.charcoalType?.trim();
+      if (newName === '') {
+        throw new BadRequestException({ error: 'The name cannot be empty', code: 'CONSTRAINT_VIOLATION' });
+      }
+      if (dto.grade !== undefined && dto.grade !== lot.grade && used) {
         throw new ConflictException({
-          error: 'Type and grade can no longer be changed because this stock has already been used',
+          error: 'The grade can no longer be changed because this stock has already been used',
           code: 'LOT_IN_USE',
         });
+      }
+      if (newName !== undefined && newName !== lot.charcoalType) {
+        await this.renameLot(tx, lot, newName, dto.grade ?? lot.grade);
       }
 
       const data: Prisma.StockLotUpdateInput = {};
@@ -278,7 +283,7 @@ export class StockLotsService {
         data.kgReceived = newReceived.toFixed(3);
         data.kgRemaining = newRemaining.toFixed(3);
       }
-      if (dto.charcoalType !== undefined) data.charcoalType = dto.charcoalType.trim();
+      if (newName !== undefined) data.charcoalType = newName;
       if (dto.grade !== undefined) data.grade = dto.grade;
       if (dto.supplierId !== undefined) data.supplier = { connect: { id: dto.supplierId } };
       if (dto.costPerKg !== undefined) data.costPerKg = dto.costPerKg;
@@ -289,6 +294,57 @@ export class StockLotsService {
     });
 
     return this.maybeStrip(updated, userRole);
+  }
+
+  /**
+   * What has to follow a lot's new name. Reports read the name from the lot, so
+   * they need nothing, except:
+   * - warehouse-sale invoice lines carry their own `charcoalType` tag, which the
+   *   profit report groups by: the tag follows, or the sale and its cost would
+   *   land under two names. The printed description, like old orders and order
+   *   invoices, keeps the name it was sold under.
+   * - orders not delivered yet find their stock by name + grade: they follow when
+   *   no other lot still has the old name.
+   */
+  private async renameLot(
+    tx: Prisma.TransactionClient,
+    lot: { id: string; charcoalType: string; grade: string },
+    newName: string,
+    newGrade: string,
+  ) {
+    const exits = await tx.stockExit.findMany({
+      where: { invoiceId: { not: null }, OR: [{ lotId: lot.id }, { packedStock: { lotId: lot.id } }] },
+      select: { invoiceId: true, lotId: true, bagTypeId: true },
+    });
+    const oldDescription = `${lot.charcoalType} Grade ${lot.grade}`;
+    for (const invoiceId of new Set(exits.map((e) => e.invoiceId!))) {
+      const mine = exits.filter((e) => e.invoiceId === invoiceId);
+      const byKg = mine.some((e) => e.lotId === lot.id);
+      const bagTypeIds = new Set(mine.filter((e) => e.lotId !== lot.id).map((e) => e.bagTypeId));
+      const invoice = await tx.invoice.findUniqueOrThrow({ where: { id: invoiceId }, select: { lines: true } });
+      let changed = false;
+      const lines = ((invoice.lines ?? []) as Record<string, unknown>[]).map((line) => {
+        const oldTag = line.charcoalType === lot.charcoalType && line.grade === lot.grade;
+        const untagged = line.charcoalType === undefined && line.description === oldDescription;
+        const isThisLot = line.saleUnit === 'KG' ? byKg && (oldTag || untagged) : bagTypeIds.has(line.bagTypeId as string) && oldTag;
+        if (!isThisLot) return line;
+        changed = true;
+        return { ...line, charcoalType: newName, grade: newGrade };
+      });
+      if (changed) await tx.invoice.update({ where: { id: invoiceId }, data: { lines: lines as Prisma.InputJsonValue } });
+    }
+
+    const oldNameAndGrade = {
+      charcoalType: { equals: lot.charcoalType, mode: 'insensitive' as const },
+      grade: { equals: lot.grade, mode: 'insensitive' as const },
+    };
+    const others = await tx.stockLot.count({ where: { id: { not: lot.id }, kgRemaining: { gt: 0 }, ...oldNameAndGrade } });
+    if (others === 0) {
+      await tx.clientOrder.updateMany({
+        where: { status: { in: ['draft', 'confirmed'] }, bagTypeId: null, ...oldNameAndGrade },
+        data: { charcoalType: newName, grade: newGrade },
+      });
+    }
   }
 
   /**

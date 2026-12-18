@@ -11,7 +11,7 @@ export class UpdateStockLotDto {
   @IsUUID('all')
   supplierId?: string;
 
-  @ApiProperty({ required: false, description: 'Charcoal type — only while the lot is unused' })
+  @ApiProperty({ required: false, description: 'Item name (charcoal type)' })
   @IsOptional()
   @IsString()
   @IsNotEmpty()

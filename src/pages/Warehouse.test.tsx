@@ -765,7 +765,7 @@ describe('Warehouse — Add local purchase (stock without a container)', () => {
     await user.click(screen.getByRole('button', { name: /Add local purchase/ }))
     const dialog = screen.getByRole('dialog', { name: 'Add local purchase' })
     await user.selectOptions(within(dialog).getByLabelText('Supplier'), 'sup-local')
-    await user.type(within(dialog).getByLabelText('Charcoal type'), ' Lemon wood ')
+    await user.type(within(dialog).getByLabelText(/^Name/), ' Lemon wood ')
     await user.selectOptions(within(dialog).getByLabelText('Grade'), 'B')
     await user.type(within(dialog).getByLabelText('Kg bought'), '500')
     await user.type(within(dialog).getByLabelText('Cost per kg ($)'), '0.8')
@@ -786,7 +786,7 @@ describe('Warehouse — Add local purchase (stock without a container)', () => {
     await user.click(within(dialog).getByRole('button', { name: /Add to stock/ }))
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Choose the supplier')
     await user.selectOptions(within(dialog).getByLabelText('Supplier'), 'sup-local')
-    await user.type(within(dialog).getByLabelText('Charcoal type'), 'Oak')
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Oak')
     await user.click(within(dialog).getByRole('button', { name: /Add to stock/ }))
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Enter the kg bought')
     expect(mockCreateLotMutate).not.toHaveBeenCalled()
@@ -832,14 +832,14 @@ describe('Warehouse — Add local purchase (stock without a container)', () => {
     expect(body).not.toHaveProperty('grade')
   })
 
-  it('a partly used lot locks type/grade and refuses kg below what is used', async () => {
+  it('a partly used lot locks the grade and refuses kg below what is used', async () => {
     mockUseStockLots.mockReturnValue({ data: { data: [directLot({ kgRemaining: '200.000' })] }, isLoading: false, isError: false })
     const user = userEvent.setup()
     render(<Warehouse />)
     await openLotPage(user)
     await user.click(screen.getByRole('button', { name: /^Edit$/ }))
     const dialog = screen.getByRole('dialog', { name: 'Edit local purchase' })
-    expect(within(dialog).getByLabelText('Charcoal type')).toBeDisabled()
+    expect(within(dialog).getByLabelText(/^Name/)).toBeEnabled()
     expect(within(dialog).getByLabelText('Grade')).toBeDisabled()
     expect(within(dialog).getByTestId('lp-used')).toHaveTextContent('300 kg already used')
     await user.clear(within(dialog).getByLabelText('Kg bought'))
@@ -847,6 +847,21 @@ describe('Warehouse — Add local purchase (stock without a container)', () => {
     await user.click(within(dialog).getByRole('button', { name: /Save changes/ }))
     expect(within(dialog).getByRole('alert')).toHaveTextContent("300 kg is already used")
     expect(mockUpdateLotMutate).not.toHaveBeenCalled()
+  })
+
+  it('renames a partly used lot, sending the new name but not the grade', async () => {
+    mockUseStockLots.mockReturnValue({ data: { data: [directLot({ kgRemaining: '200.000' })] }, isLoading: false, isError: false })
+    const user = userEvent.setup()
+    render(<Warehouse />)
+    await openLotPage(user)
+    await user.click(screen.getByRole('button', { name: /^Edit$/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit local purchase' })
+    await user.clear(within(dialog).getByLabelText(/^Name/))
+    await user.type(within(dialog).getByLabelText(/^Name/), ' Oak big bag ')
+    await user.click(within(dialog).getByRole('button', { name: /Save changes/ }))
+    const { body } = mockUpdateLotMutate.mock.calls[0][0]
+    expect(body.charcoalType).toBe('Oak big bag')
+    expect(body).not.toHaveProperty('grade')
   })
 
   it('deletes a local purchase after confirmation', async () => {

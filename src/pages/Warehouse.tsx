@@ -46,7 +46,7 @@ function exitAmount(e: any): { value: number; currency: string } | null {
   if (e.invoice) {
     const lines: any[] = Array.isArray(e.invoice.lines) ? e.invoice.lines : []
     const line = e.lotId
-      ? (lines.find(l => l.saleUnit === 'KG' && e.lot && l.description === `${e.lot.charcoalType} Grade ${e.lot.grade}`)
+      ? (lines.find(l => l.saleUnit === 'KG' && e.lot && ((l.charcoalType === e.lot.charcoalType && l.grade === e.lot.grade) || l.description === `${e.lot.charcoalType} Grade ${e.lot.grade}`))
         ?? lines.find(l => l.saleUnit === 'KG'))
       : lines.find(l => l.bagTypeId === e.bagTypeId)
     if (line) {

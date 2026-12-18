@@ -354,7 +354,10 @@ describe('StockLotsService', () => {
     }
     const tx = {
       $queryRaw: fn(),
-      stockLot: { findUnique: fn(), update: fn(), delete: fn() },
+      stockLot: { findUnique: fn(), update: fn(), delete: fn(), count: fn() },
+      stockExit: { findMany: fn() },
+      invoice: { findUniqueOrThrow: fn(), update: fn() },
+      clientOrder: { updateMany: fn() },
     };
 
     beforeEach(() => {
@@ -364,6 +367,8 @@ describe('StockLotsService', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       tx.stockLot.update.mockImplementation(async (args: any) => ({ id: 'lot-1', costPerKg: '0.9', ...args.data }));
       tx.stockLot.delete.mockResolvedValue({ id: 'lot-1' });
+      tx.stockLot.count.mockResolvedValue(0);
+      tx.stockExit.findMany.mockResolvedValue([]);
       mockPrisma.supplier.findUnique.mockResolvedValue({ id: 'sup-2' });
     });
 
@@ -405,7 +410,45 @@ describe('StockLotsService', () => {
       expect(data.dateReceived).toEqual(new Date('2026-11-01'));
     });
 
-    it('rejects a type change once the lot has been used, but still allows a cost fix', async () => {
+    it('renames a used lot, and undelivered kg orders follow when no other stock has the old name', async () => {
+      tx.stockLot.findUnique.mockResolvedValue(lot({ kgRemaining: '200.000', _count: { ...noUse, rawExits: 1 } }));
+      await service.update('lot-1', { charcoalType: ' Lemon ' });
+      expect(tx.stockLot.update.mock.calls[0][0].data).toEqual({ charcoalType: 'Lemon' });
+      expect(tx.clientOrder.updateMany).toHaveBeenCalledTimes(1);
+      const call = tx.clientOrder.updateMany.mock.calls[0][0];
+      expect(call.where).toMatchObject({ status: { in: ['draft', 'confirmed'] }, charcoalType: { equals: 'Oak' }, grade: { equals: 'A' } });
+      expect(call.data).toEqual({ charcoalType: 'Lemon', grade: 'A' });
+    });
+
+    it('leaves undelivered orders alone while another lot still has the old name', async () => {
+      tx.stockLot.findUnique.mockResolvedValue(lot());
+      tx.stockLot.count.mockResolvedValue(1);
+      await service.update('lot-1', { charcoalType: 'Lemon' });
+      expect(tx.clientOrder.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('moves the report tag of this lot\'s warehouse-sale lines only, keeping the printed text and price', async () => {
+      tx.stockLot.findUnique.mockResolvedValue(lot({ _count: { ...noUse, rawExits: 1 } }));
+      tx.stockExit.findMany.mockResolvedValue([{ invoiceId: 'inv-1', lotId: 'lot-1', bagTypeId: null }]);
+      const mine = { saleUnit: 'KG', charcoalType: 'Oak', grade: 'A', description: 'Oak Grade A', lineTotal: '10.00' };
+      const other = { saleUnit: 'KG', charcoalType: 'Waste', grade: 'Mixed', description: 'Waste charcoal', lineTotal: '5.00' };
+      const bag = { saleUnit: 'BAG', bagTypeId: 'bag-1', charcoalType: 'Oak', grade: 'A', lineTotal: '7.00' };
+      tx.invoice.findUniqueOrThrow.mockResolvedValue({ lines: [mine, other, bag] });
+      await service.update('lot-1', { charcoalType: 'Lemon' });
+      expect(tx.invoice.update).toHaveBeenCalledTimes(1);
+      expect(tx.invoice.update.mock.calls[0][0]).toEqual({
+        where: { id: 'inv-1' },
+        data: { lines: [{ ...mine, charcoalType: 'Lemon' }, other, bag] },
+      });
+    });
+
+    it('rejects a blank name', async () => {
+      tx.stockLot.findUnique.mockResolvedValue(lot());
+      await expect(service.update('lot-1', { charcoalType: '   ' })).rejects.toBeInstanceOf(BadRequestException);
+      expect(tx.stockLot.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects a grade change once the lot has been used, but still allows a cost fix', async () => {
       tx.stockLot.findUnique.mockResolvedValue(lot({ _count: { ...noUse, rawExits: 1 } }));
       await expect(service.update('lot-1', { grade: 'B' })).rejects.toBeInstanceOf(ConflictException);
       expect(tx.stockLot.update).not.toHaveBeenCalled();

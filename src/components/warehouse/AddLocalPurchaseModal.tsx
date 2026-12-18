@@ -45,9 +45,9 @@ export default function AddLocalPurchaseModal({ open, onClose, onSaved, knownTyp
 
   // Kg already drawn from this lot (packed, sold, used in fill jobs, adjusted).
   const usedKg = lot ? Math.max(0, parseFloat(lot.kgReceived) - parseFloat(lot.kgRemaining)) : 0
-  // Type/grade lock once the lot has been drawn on. The server also checks for
+  // The grade locks once the lot has been drawn on; the name can always be changed. The server also checks for
   // references this page can't see and answers LOT_IN_USE, shown as the error.
-  const typeLocked = usedKg > 0
+  const gradeLocked = usedKg > 0
 
   const [supplierId, setSupplierId] = useState(lot?.supplierId ?? '')
   const [charcoalType, setCharcoalType] = useState(lot?.charcoalType ?? '')
@@ -64,7 +64,7 @@ export default function AddLocalPurchaseModal({ open, onClose, onSaved, knownTyp
 
   function submit() {
     if (!supplierId) return setError('Choose the supplier')
-    if (!charcoalType.trim()) return setError('Enter the charcoal type')
+    if (!charcoalType.trim()) return setError('Enter the name')
     if (isNaN(kgNum) || kgNum <= 0) return setError('Enter the kg bought')
     if (kgNum < usedKg) return setError(`${usedKg.toLocaleString()} kg is already used, so kg bought can't be less`)
     if (isNaN(costNum) || costNum < 0) return setError('Enter the cost per kg (0 or more)')
@@ -80,7 +80,7 @@ export default function AddLocalPurchaseModal({ open, onClose, onSaved, knownTyp
         dateReceived: date,
         notes: notes.trim(),
         // Only send type/grade when they actually changed, so a cost fix on a used
-        // lot never trips the server's type-change guard.
+        // lot never trips the server's grade-change guard.
         ...(charcoalType.trim() !== lot.charcoalType ? { charcoalType: charcoalType.trim() } : {}),
         ...(grade !== lot.grade ? { grade } : {}),
       }
@@ -144,9 +144,9 @@ export default function AddLocalPurchaseModal({ open, onClose, onSaved, knownTyp
         )}
       </div>
 
-      <div className="form-row" style={typeLocked ? { marginBottom: 6 } : undefined}>
+      <div className="form-row" style={gradeLocked ? { marginBottom: 6 } : undefined}>
         <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="form-label" htmlFor="lp-type">Charcoal type</label>
+          <label className="form-label" htmlFor="lp-type">Name (charcoal type)</label>
           <input
             id="lp-type"
             className="form-input"
@@ -154,7 +154,6 @@ export default function AddLocalPurchaseModal({ open, onClose, onSaved, knownTyp
             placeholder="e.g. BBQ Hardwood"
             value={charcoalType}
             onChange={e => setCharcoalType(e.target.value)}
-            disabled={typeLocked}
           />
           <datalist id="lp-type-options">
             {knownTypes.map(t => <option key={t} value={t} />)}
@@ -162,15 +161,16 @@ export default function AddLocalPurchaseModal({ open, onClose, onSaved, knownTyp
         </div>
         <div className="form-group" style={{ marginBottom: 0 }}>
           <label className="form-label" htmlFor="lp-grade">Grade</label>
-          <select id="lp-grade" className="form-input" value={grade} onChange={e => setGrade(e.target.value)} disabled={typeLocked}>
+          <select id="lp-grade" className="form-input" value={grade} onChange={e => setGrade(e.target.value)} disabled={gradeLocked}>
             {GRADES.map(g => <option key={g}>{g}</option>)}
             {!GRADES.includes(grade) && <option>{grade}</option>}
           </select>
         </div>
       </div>
-      {typeLocked && (
+      {gradeLocked && (
         <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 16 }}>
-          Type and grade are locked because some of this stock is already used.
+          You can change the name. Delivered orders and their invoices keep the old name.
+          The grade is locked because some of this stock is already used.
         </div>
       )}
 
