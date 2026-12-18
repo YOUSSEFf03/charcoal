@@ -1016,7 +1016,7 @@ export default function WarehouseSales() {
                             {activeLots.length === 0 && <option value="">No active lots</option>}
                             {activeLots.map(l => (
                               <option key={l.id} value={l.id}>
-                                {l.charcoalType} · Grade {l.grade} · {parseFloat(l.kgRemaining).toLocaleString()} kg remaining
+                                {l.charcoalType} · {l.supplier?.name ? `${l.supplier.name} · ` : ''}Grade {l.grade} · {parseFloat(l.kgRemaining).toLocaleString()} kg remaining
                               </option>
                             ))}
                           </select>

@@ -74,10 +74,11 @@ const mockUseGroupedStockExits = vi.fn((_params?: unknown): any => ({ data: { da
 
 const mockCreateExitMutateAsync = vi.fn()
 let mockWasteKgOnHand = '200.000'
+let mockLots: unknown[] = []
 
 vi.mock('../hooks/useWarehouse', () => ({
   useWasteSummary: () => ({ data: { kgOnHand: mockWasteKgOnHand }, isLoading: false }),
-  useAvailableStockLots: () => ({ data: [] }),
+  useAvailableStockLots: () => ({ data: mockLots }),
   usePackedStockSummary: () => ({ data: [{ bagTypeId: BAG_TYPE.id, totalBags: 50, availableBags: 50 }] }),
   useGroupedStockExits: (params: unknown) => mockUseGroupedStockExits(params),
   useCreateStockExit: () => ({ mutateAsync: mockCreateExitMutateAsync, isPending: false }),
@@ -147,6 +148,18 @@ describe('WarehouseSales — selling waste (waste pool)', () => {
     await user.type(screen.getByLabelText(/Weight \(kg\)/), kg)
     await user.type(screen.getByLabelText('Price / kg'), price)
   }
+
+  it('the charcoal list shows name, supplier, grade and kg left', async () => {
+    mockLots = [{ id: 'lot-1', charcoalType: 'picking ayin', grade: 'C', kgRemaining: '5935.000', supplier: { id: 's-1', name: 'sakher naser' } }]
+    try {
+      const user = userEvent.setup()
+      render(<WarehouseSales />)
+      await user.click(screen.getByText('By kilogram'))
+      expect(screen.getByRole('option', { name: 'picking ayin · sakher naser · Grade C · 5,935 kg remaining' })).toBeInTheDocument()
+    } finally {
+      mockLots = []
+    }
+  })
 
   it('shows how much waste is available', async () => {
     const user = userEvent.setup()
