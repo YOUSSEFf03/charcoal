@@ -329,6 +329,10 @@ export default function WarehouseSales() {
   const lbpNum = parseFloat(rcvLbp) || 0
   const lbpEq = rawRate > 0 ? roundDp(lbpNum / rawRate, 2) : 0
   const totalRecv = roundDp(usdNum + lbpEq, 2)
+  const isRegisteredClient = !!selectedBuyerId && selectedBuyerId !== 'walk-in'
+  // A walk-in has no account to owe on, so it is paid in full or refused. Both
+  // boxes left empty means "paid in full" (how walk-ins are normally entered).
+  const walkInShort = !isRegisteredClient && (rcvUsd !== '' || rcvLbp !== '') ? Math.max(0, roundDp(totalUSD - totalRecv, 2)) : 0
 
   // Cash/Whish/OMT are personal-custody methods — same rule
   // PaymentsService.RECEIVER_REQUIRED_METHODS enforces server-side (and
@@ -351,7 +355,9 @@ export default function WarehouseSales() {
         recvLabel = 'Matches total ✓'
       } else if (diff < 0) {
         recvBarCls = 'recv-bar short'
-        recvLabel = `Short $${Math.abs(diff).toFixed(2)} — goes on account`
+        recvLabel = isRegisteredClient
+          ? `Short $${Math.abs(diff).toFixed(2)} — goes on account`
+          : `Short $${Math.abs(diff).toFixed(2)} — a walk-in must pay in full`
       } else {
         recvBarCls = 'recv-bar ok'
         recvLabel = `Over by $${diff.toFixed(2)}`
@@ -432,7 +438,15 @@ export default function WarehouseSales() {
     }
 
     const buyerName = selectedBuyer ? selectedBuyer.name : (buyerInput.trim() || 'Walk-in')
-    const isRegisteredClient = !!selectedBuyerId && selectedBuyerId !== 'walk-in'
+
+    if (!isRegisteredClient && payMethod === 'On account') {
+      showToast('A walk-in customer cannot buy on account — choose a registered client')
+      return
+    }
+    if (walkInShort > 0) {
+      showToast(`Not saved: $${walkInShort.toFixed(2)} is missing. A walk-in customer must pay in full`)
+      return
+    }
 
     // Mirrors PaymentsService's server-side RECEIVER_REQUIRED_METHODS check
     // (WalkInSalesService.create() now enforces the same rule) — validated

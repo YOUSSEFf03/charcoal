@@ -214,6 +214,46 @@ describe('WarehouseSales — selling waste (waste pool)', () => {
     expect(mockCreateWalkInSaleMutateAsync.mock.calls[0][0].wasteLines[0].pricePerKg).toBe('0.134')
   })
 
+  function receivedBox(label: 'USD' | 'LBP') {
+    return [...document.querySelectorAll('.cs-row')].find(r => r.querySelector('.cs-label')?.textContent === label)!.querySelector('input')!
+  }
+
+  it('walk-in customer who pays less than the price: refused, nothing saved', async () => {
+    const user = userEvent.setup()
+    render(<WarehouseSales />)
+    await fillWaste(user, '30', '0.50')
+    await user.type(receivedBox('USD'), '10')
+    expect(screen.getByText('Short $5.00 — a walk-in must pay in full')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Record this sale/i }))
+    expect(await screen.findByText(/Not saved: \$5.00 is missing/)).toBeInTheDocument()
+    await user.clear(receivedBox('USD'))
+    await user.type(receivedBox('USD'), '0')
+    await user.click(screen.getByRole('button', { name: /Record this sale/i }))
+    expect(await screen.findByText(/Not saved: \$15.00 is missing/)).toBeInTheDocument()
+    expect(mockCreateExitMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('walk-in customer who pays in full with $ and LBP together: saved in dollars', async () => {
+    const user = userEvent.setup()
+    render(<WarehouseSales />)
+    await fillWaste(user, '30', '0.50')
+    await user.type(receivedBox('USD'), '5')
+    await user.type(receivedBox('LBP'), '895500')
+    await user.click(screen.getByRole('button', { name: /Record this sale/i }))
+    await waitFor(() => expect(mockCreateExitMutateAsync).toHaveBeenCalledTimes(1))
+    expect(mockCreateExitMutateAsync.mock.calls[0][0]).toMatchObject({ amount: 15, currency: 'USD' })
+  })
+
+  it('walk-in customer on account: refused', async () => {
+    const user = userEvent.setup()
+    render(<WarehouseSales />)
+    await fillWaste(user, '30', '0.50')
+    await user.selectOptions(screen.getByDisplayValue('Cash'), 'On account')
+    await user.click(screen.getByRole('button', { name: /Record this sale/i }))
+    expect(await screen.findByText(/cannot buy on account/)).toBeInTheDocument()
+    expect(mockCreateExitMutateAsync).not.toHaveBeenCalled()
+  })
+
   it('shows the rate from Settings', () => {
     render(<WarehouseSales />)
     expect(screen.getByText('Rate: 90,000 LL/$')).toBeInTheDocument()
