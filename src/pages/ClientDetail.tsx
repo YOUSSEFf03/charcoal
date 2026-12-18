@@ -5,13 +5,12 @@ import { useClient, useUpdateClient, useSetPhones, useClientLocations, useCreate
 import { clientDocumentAddress } from '../lib/clientAddress'
 import { useInvoices } from '../hooks/useInvoices'
 import { useClientLedger } from '../hooks/useReports'
-import { useOrders, useCreateOrder } from '../hooks/useOrders'
-import { useBagTypes } from '../hooks/useBagTypes'
+import { useOrders } from '../hooks/useOrders'
 import { useGroupedStockExits, useClientWarehouseSummary } from '../hooks/useWarehouse'
 import { usePayments, usePayment, useCreatePayment } from '../hooks/usePayments'
 import { useCashReceivers } from '../hooks/useUsers'
 import { useRate } from '../context/RateContext'
-import { roundDp, formatUsd } from '../lib/money'
+import { formatUsd } from '../lib/money'
 import { formatDate, formatDateTime, lastDaysRange, STATEMENT_RECENT_DAYS, toDateOnlyString } from '../lib/date'
 import { exportExcel, type ExcelColumn } from '../lib/excelExport'
 import type { StatementPdfConfig } from '../lib/statementPdf'
@@ -58,7 +57,6 @@ type View = 'detail' | 'orders' | 'invoices' | 'warehouse' | 'statement' | 'paym
 // with ← / →), All time and Custom (free From/To) are opt-ins.
 type StatementMode = 'last20' | 'month' | 'all-time' | 'custom'
 
-const CHARCOAL_TYPES = ['BBQ Hardwood · A', 'BBQ Hardwood · B', 'Shisha · A', 'Shisha · B', 'Restaurant Grade · A']
 
 const MONTH_IDX: Record<string, number> = { Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11 }
 function parseDate(s: string) {
@@ -76,8 +74,6 @@ function statusBadge(s: string) {
   const map: Record<string, string> = { paid: 'badge-green', partially_paid: 'badge-amber', partial: 'badge-amber', issued: 'badge-blue', unpaid: 'badge-red', draft: 'badge-gray', cancelled: 'badge-gray', delivered: 'badge-green', returned: 'badge-red' }
   return <span className={`badge ${map[s] ?? 'badge-gray'}`}>{s.charAt(0).toUpperCase() + s.slice(1).replace('_', ' ')}</span>
 }
-
-let _olid = 100
 
 /* ════════════ ACCOUNT ACTIVITY CHART ════════════ */
 interface ChartPt { date: string; charged: number; paid: number }
@@ -240,7 +236,6 @@ export default function ClientDetail() {
     sortBy: paymentSort?.key, sortOrder: paymentSort?.order,
   })
   const { rawRate } = useRate()
-  const createOrder = useCreateOrder()
   const createPaymentM = useCreatePayment()
   const updateClient = useUpdateClient()
   const setPhones = useSetPhones()
@@ -252,19 +247,6 @@ export default function ClientDetail() {
   const updateLocation = useUpdateClientLocation()
   const clientLocations = locationsQ.data ?? []
   const [locationModal, setLocationModal] = useState<{ id: string | null; name: string; address: string; phone: string; notes: string } | null>(null)
-  // Required-location audit, 2026-09 — this embedded "New order" modal is a
-  // second, independent order-creation entry point (alongside NewOrder.tsx)
-  // and must mirror its location behavior exactly: required once the client
-  // is enabled for multiple locations, optional otherwise. See saveOrder()
-  // and the modal's own JSX below.
-  const activeOrderLocations = clientLocations.filter(l => l.isActive)
-  const [orderLocationId, setOrderLocationId] = useState('')
-  const bagTypesQ = useBagTypes()
-  const bagTypesList = bagTypesQ.data ?? []
-  const bagTypeNames = bagTypesList.map(b => b.name)
-  const defaultPriceByName: Record<string, number> = Object.fromEntries(
-    bagTypesList.map(b => [b.name, b.costPerBag ? parseFloat(b.costPerBag) : 0])
-  )
   const warehousePurchases = warehouseExitsQ.data?.data ?? []
   // receiverId must be a real User ID (payments_receiverId_fkey → users
   // table). useCashReceivers() now resolves a real id for every role that can
@@ -506,21 +488,9 @@ export default function ClientDetail() {
 
   const [editOpen, setEditOpen] = useState(false)
   const [editSaving, setEditSaving] = useState(false)
-  const [orderOpen, setOrderOpen] = useState(false)
   const [payModalOpen, setPayModalOpen] = useState(false)
 
-  // Required-location audit, 2026-09 — same gating as NewOrder.tsx's
-  // showLocationSelector: shown (and required) only once this client is
-  // enabled for multiple locations AND has at least one active one.
-  const showOrderLocationSelector = client.multiLocationEnabled && activeOrderLocations.length > 0
-  const orderLocationRequiredBlocked = showOrderLocationSelector && !orderLocationId
-  // A location belongs to ONE specific client (never global) — start every
-  // fresh "New order" modal open with no location pre-picked, same as
-  // NewOrder.tsx resetting on client switch.
-  useEffect(() => { if (orderOpen) setOrderLocationId('') }, [orderOpen])
-
   const [editForm, setEditForm] = useState({ ...client })
-  const [orderLines, setOrderLines] = useState([{ id: _olid++, bag: '', char: 'BBQ Hardwood · A', qty: 0, price: 0 }])
   const [payDate, setPayDate] = useState(toDateOnlyString(new Date()))
   const [payMethod, setPayMethod] = useState('cash')
   const [payAmt, setPayAmt] = useState('')
@@ -577,8 +547,6 @@ export default function ClientDetail() {
   }, [c?.id, c?.updatedAt, ledgerQ.data?.entries?.length ?? 0])
 
   // Sum per-line amounts rounded to cents first, avoiding float accumulation drift.
-  const orderSub = orderLines.reduce((s, l) => s + Math.round(l.qty * l.price * 100), 0) / 100
-  const orderVat = roundDp(orderSub * 0.11, 2)
 
   function showToast(msg: string) {
     setToast(msg)
@@ -963,60 +931,6 @@ export default function ClientDetail() {
     }
   }
 
-  function addOrderLine() {
-    setOrderLines(prev => [...prev, { id: _olid++, bag: '', char: 'BBQ Hardwood · A', qty: 0, price: 0 }])
-  }
-  function removeOrderLine(lid: number) {
-    if (orderLines.length === 1) return
-    setOrderLines(prev => prev.filter(l => l.id !== lid))
-  }
-  function updateOrderLine(lid: number, field: string, val: string | number) {
-    setOrderLines(prev => prev.map(l => {
-      if (l.id !== lid) return l
-      const updated = { ...l, [field]: val }
-      if (field === 'bag' && defaultPriceByName[val as string]) updated.price = defaultPriceByName[val as string]
-      return updated
-    }))
-  }
-
-  function saveOrder(kind: string) {
-    if (orderSub === 0) { showToast('Add at least one item'); return }
-    const firstLine = orderLines.find(l => l.qty > 0)
-    if (!firstLine) { showToast('Enter a quantity'); return }
-    // Required-location audit, 2026-09 — UX mirror of the backend's
-    // authoritative rule (OrdersService.create()); see
-    // showOrderLocationSelector's own doc comment above.
-    if (orderLocationRequiredBlocked) { showToast('Select a location for this client'); return }
-
-    const [charType, grade] = firstLine.char.split(' · ')
-    const bagType = bagTypesList.find(b => b.name.toLowerCase().includes(firstLine.bag.replace(' kg', 'kg').toLowerCase()) || b.nominalKg === firstLine.bag.replace(' kg', ''))
-    const totalKg = orderLines.reduce((s, l) => {
-      const bt = bagTypesList.find(b => b.name === l.bag || b.name.toLowerCase().includes(l.bag.replace(' kg', 'kg').toLowerCase()))
-      return s + l.qty * parseFloat(bt?.nominalKg ?? l.bag.replace(' kg', ''))
-    }, 0)
-
-    createOrder.mutate(
-      {
-        clientId: cid,
-        charcoalType: charType?.trim() ?? 'BBQ Hardwood',
-        grade: grade?.trim() ?? 'A',
-        totalKgRequested: totalKg.toFixed(3),
-        bagTypeId: bagType?.id,
-        pricePerBag: firstLine.price.toFixed(2),
-        currency: (c?.currency ?? 'USD') as any,
-        ...(orderLocationId ? { locationId: orderLocationId } : {}),
-      },
-      {
-        onSuccess: () => {
-          setOrderOpen(false)
-          showToast(`Order ${kind === 'draft' ? 'saved as draft' : 'created'} — ${fmt(orderSub)}`)
-          setOrderLines([{ id: _olid++, bag: '', char: 'BBQ Hardwood · A', qty: 0, price: 0 }])
-        },
-        onError: () => showToast('Failed to create order'),
-      },
-    )
-  }
-
   function savePayment() {
     const amt = parseFloat(payAmt)
     if (!amt || amt <= 0) { showToast('Enter an amount'); return }
@@ -1222,7 +1136,7 @@ export default function ClientDetail() {
             {/* QUICK ACTIONS */}
             <div className="sec-label">Quick actions</div>
             <div className="action-bar">
-              <button className="action-card" onClick={() => setOrderOpen(true)}>
+              <button className="action-card" onClick={() => navigate(`/orders/new?clientId=${cid}`)}>
                 <div className="action-ic green"><i className="ti ti-file-invoice" /></div>
                 <div className="action-tx"><span className="t">Make invoice</span><span className="s">issue a new charge</span></div>
               </button>
@@ -1483,7 +1397,7 @@ export default function ClientDetail() {
                 </div>
               </div>
               <div className="stmt-actions">
-                <button className="btn" onClick={() => setOrderOpen(true)}><i className="ti ti-plus" style={{ fontSize: 15 }} /> Make invoice</button>
+                <button className="btn" onClick={() => navigate(`/orders/new?clientId=${cid}`)}><i className="ti ti-plus" style={{ fontSize: 15 }} /> Make invoice</button>
                 <button className="btn-export" onClick={exportInvoices}><i className="ti ti-table-export" /> Export Excel</button>
               </div>
             </div>
@@ -1959,124 +1873,6 @@ export default function ClientDetail() {
                 <button className="btn" onClick={() => setEditOpen(false)} disabled={editSaving}>Cancel</button>
                 <button className="btn green" onClick={saveEdit} disabled={editSaving || !editForm.name.trim()}>
                   <i className="ti ti-check" style={{ fontSize: 15 }} /> {editSaving ? 'Saving…' : 'Save changes'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* NEW ORDER MODAL */}
-      {orderOpen && (
-        <div className="modal-overlay open" onClick={e => e.target === e.currentTarget && setOrderOpen(false)}>
-          <div className="modal" style={{ maxWidth: 880, maxHeight: '90vh', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-            <div className="modal-head">
-              <div className="modal-title"><i className="ti ti-plus" style={{ marginRight: 8 }} />New order · {client.name}</div>
-              <button className="close-btn" aria-label="Close" onClick={() => setOrderOpen(false)}>✕</button>
-            </div>
-            <div className="modal-body" style={{ overflowY: 'auto' }}>
-              <div className="form-grid" style={{ marginBottom: 16 }}>
-                <div>
-                  <span className="field-label">Order date</span>
-                  <input className="input" type="date" defaultValue={toDateOnlyString(new Date())} />
-                </div>
-                <div>
-                  <span className="field-label">Delivery date</span>
-                  <input className="input" type="date" />
-                </div>
-                {/* Required-location audit, 2026-09 — mirrors NewOrder.tsx's
-                    own Location selector exactly: shown (and required) only
-                    once this client is enabled for multiple locations AND
-                    has at least one active one. */}
-                {showOrderLocationSelector && (
-                  <div>
-                    <span className="field-label">Location *</span>
-                    <select className="select" value={orderLocationId} onChange={e => setOrderLocationId(e.target.value)}>
-                      <option value="">Select a location…</option>
-                      {activeOrderLocations.map(l => (
-                        <option key={l.id} value={l.id}>{l.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              <div style={{ marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <span className="field-label">Order items</span>
-                <span style={{ fontSize: 11, color: 'var(--text3)', fontFamily: "'IBM Plex Mono',monospace" }}>pick bag · grade · qty · price</span>
-              </div>
-
-              <table style={{ width: '100%', borderCollapse: 'collapse', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
-                <thead>
-                  <tr>
-                    {['Bag', 'Charcoal', 'Qty', 'Unit $', 'Subtotal', ''].map((h, i) => (
-                      <th key={i} style={{ background: 'var(--surface2)', padding: '8px 10px', textAlign: i >= 2 && i < 5 ? 'right' : 'left', fontSize: 10.5, fontFamily: "'IBM Plex Mono',monospace", color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.6px', fontWeight: 400 }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {orderLines.map(l => (
-                    <tr key={l.id}>
-                      <td style={{ padding: 8, borderTop: '1px solid var(--border)' }}>
-                        <select style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, fontFamily: "'IBM Plex Sans',sans-serif", background: 'var(--surface)', color: 'var(--text)' }}
-                          value={l.bag} onChange={e => updateOrderLine(l.id, 'bag', e.target.value)}>
-                          <option value="">Select bag type…</option>
-                          {bagTypeNames.map(b => <option key={b} value={b}>{b}</option>)}
-                        </select>
-                      </td>
-                      <td style={{ padding: 8, borderTop: '1px solid var(--border)' }}>
-                        <select style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, fontFamily: "'IBM Plex Sans',sans-serif", background: 'var(--surface)', color: 'var(--text)' }}
-                          value={l.char} onChange={e => updateOrderLine(l.id, 'char', e.target.value)}>
-                          {CHARCOAL_TYPES.map(ct => <option key={ct}>{ct}</option>)}
-                        </select>
-                      </td>
-                      <td style={{ padding: 8, borderTop: '1px solid var(--border)' }}>
-                        <input style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, fontFamily: "'IBM Plex Mono',monospace", textAlign: 'right', background: 'var(--surface)', color: 'var(--text)' }}
-                          type="number" min="1" value={l.qty || ''} onChange={e => updateOrderLine(l.id, 'qty', parseFloat(e.target.value) || 0)} placeholder="0" />
-                      </td>
-                      <td style={{ padding: 8, borderTop: '1px solid var(--border)' }}>
-                        <input style={{ width: '100%', padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, fontFamily: "'IBM Plex Mono',monospace", textAlign: 'right', background: 'var(--surface)', color: 'var(--text)' }}
-                          type="number" step="0.01" min="0" value={l.price || ''} onChange={e => updateOrderLine(l.id, 'price', parseFloat(e.target.value) || 0)} placeholder="0.00" />
-                      </td>
-                      <td style={{ padding: 8, borderTop: '1px solid var(--border)', fontFamily: "'IBM Plex Mono',monospace", fontWeight: 600, textAlign: 'right', fontSize: 13 }}>
-                        {fmt(roundDp(l.qty * l.price))}
-                      </td>
-                      <td style={{ padding: 8, borderTop: '1px solid var(--border)' }}>
-                        <button aria-label="Remove line" style={{ width: 28, height: 28, borderRadius: 6, border: '1px solid var(--border)', background: 'transparent', cursor: 'pointer', color: 'var(--text3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                          onClick={() => removeOrderLine(l.id)} disabled={orderLines.length === 1}>
-                          <i className="ti ti-x" style={{ fontSize: 12 }} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  <tfoot>
-                    <tr>
-                      <td colSpan={4} style={{ padding: '8px 10px', background: 'var(--surface2)', textAlign: 'right', color: 'var(--text2)', fontFamily: "'IBM Plex Mono',monospace", fontSize: 13 }}>Subtotal</td>
-                      <td style={{ padding: '8px 10px', background: 'var(--surface2)', fontFamily: "'IBM Plex Mono',monospace", fontWeight: 600, textAlign: 'right' }}>{fmt(orderSub)}</td>
-                      <td style={{ background: 'var(--surface2)' }} />
-                    </tr>
-                  </tfoot>
-                </tbody>
-              </table>
-
-              <button className="add-line" style={{ marginTop: 10 }} onClick={addOrderLine}>
-                <i className="ti ti-plus" style={{ fontSize: 14 }} /> Add another item
-              </button>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end', marginTop: 14, fontFamily: "'IBM Plex Mono',monospace", fontSize: 13, color: 'var(--text2)' }}>
-                <div>Subtotal · {fmt(orderSub)}</div>
-                <div>VAT (11%) · {fmt(orderVat)}</div>
-                <div style={{ marginTop: 4, paddingTop: 6, borderTop: '1px solid var(--border)', width: 240, textAlign: 'right' }}>
-                  Grand total <span style={{ fontSize: 22, fontWeight: 600, color: 'var(--accent)', letterSpacing: -0.5 }}>{fmt(orderSub + orderVat)}</span>
-                </div>
-              </div>
-            </div>
-            <div className="modal-footer" style={{ justifyContent: 'flex-end' }}>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button className="btn" onClick={() => setOrderOpen(false)}>Cancel</button>
-                <button className="btn" onClick={() => saveOrder('draft')} disabled={createOrder.isPending || orderLocationRequiredBlocked} title={orderLocationRequiredBlocked ? 'Select a location for this client' : undefined}>Save draft</button>
-                <button className="btn green" onClick={() => saveOrder('confirm')} disabled={createOrder.isPending || orderLocationRequiredBlocked} title={orderLocationRequiredBlocked ? 'Select a location for this client' : undefined}>
-                  <i className="ti ti-check" style={{ fontSize: 15 }} /> {createOrder.isPending ? 'Creating…' : 'Create order'}
                 </button>
               </div>
             </div>

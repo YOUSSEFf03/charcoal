@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within, waitFor, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom'
 import type { ReactNode } from 'react'
 
 // ---------------------------------------------------------------------------
@@ -152,12 +152,17 @@ vi.mock('../lib/statementPdf', () => ({
 
 import ClientDetail from './ClientDetail'
 
+function NewOrderStub() {
+  return <div>{`New order page ${useLocation().search}`}</div>
+}
+
 function renderAt(id: string) {
   return render(
     <MemoryRouter initialEntries={[`/clients/${id}`]}>
       <Routes>
         <Route path="/clients" element={<div>Clients list page</div>} />
         <Route path="/clients/:id" element={<ClientDetail />} />
+        <Route path="/orders/new" element={<NewOrderStub />} />
         <Route path="/orders/:id" element={<div>Order page</div>} />
         <Route path="/invoices/:id" element={<div>Invoice page</div>} />
       </Routes>
@@ -915,103 +920,12 @@ describe('ClientDetail — Client Locations', () => {
   })
 })
 
-// ---------------------------------------------------------------------------
-// Required-location audit, 2026-09 — ClientDetail's embedded "New order"
-// modal (opened via the "Make invoice" quick action) is a second, independent
-// order-creation entry point alongside NewOrder.tsx and must behave
-// consistently with it: location required once the client is enabled for
-// multiple locations, optional otherwise.
-// ---------------------------------------------------------------------------
-describe('ClientDetail — embedded "New order" modal, Location requirement', () => {
-  // The page's own "Locations" management card (right column, always
-  // rendered) also matches /^Location/ text — every query in this block must
-  // be scoped to the modal itself, not the whole document.
-  async function openOrderModal() {
+describe('ClientDetail — Make invoice', () => {
+  it('opens the New order page with this client already chosen', async () => {
     const user = userEvent.setup()
     renderAt('client-1')
     await user.click(await screen.findByRole('button', { name: /Make invoice/i }))
-    const modal = screen.getByText(/^New order ·/).closest('.modal') as HTMLElement
-    return { user, modal }
-  }
-
-  function locationSelect(modal: HTMLElement) {
-    return within(within(modal).getByText(/^Location/).closest('div') as HTMLElement).getByRole('combobox')
-  }
-
-  it('single-location client (multiLocationEnabled: false) — no Location field, submission succeeds without one', async () => {
-    const { user, modal } = await openOrderModal()
-    expect(within(modal).queryByText(/^Location/)).not.toBeInTheDocument()
-
-    await user.type(within(modal).getByPlaceholderText('0'), '10')
-    await user.type(within(modal).getByPlaceholderText('0.00'), '5')
-    await user.click(within(modal).getByRole('button', { name: 'Save draft' }))
-
-    expect(mockCreateOrderMutate).toHaveBeenCalled()
-    const [body] = mockCreateOrderMutate.mock.calls[0]
-    expect(body).not.toHaveProperty('locationId')
-  })
-
-  it('multi-location client — the Location selector appears in the modal', async () => {
-    mockUseClient.mockReturnValue({ data: { ...mockClient, multiLocationEnabled: true }, isLoading: false, isError: false })
-    mockUseClientLocations.mockReturnValue({
-      data: [{ id: 'loc-a', clientId: 'client-1', name: 'Hamra Branch', address: null, phone: null, notes: null, isActive: true, createdAt: '2026-01-01', updatedAt: '2026-01-01' }],
-      isLoading: false,
-    })
-    const { modal } = await openOrderModal()
-
-    expect(within(modal).getByText(/^Location/)).toBeInTheDocument()
-    expect(within(modal).getByText('Hamra Branch')).toBeInTheDocument()
-  })
-
-  it('multi-location client + no location selected — cannot submit (Save draft/Create order disabled, no mutate call)', async () => {
-    mockUseClient.mockReturnValue({ data: { ...mockClient, multiLocationEnabled: true }, isLoading: false, isError: false })
-    mockUseClientLocations.mockReturnValue({
-      data: [{ id: 'loc-a', clientId: 'client-1', name: 'Hamra Branch', address: null, phone: null, notes: null, isActive: true, createdAt: '2026-01-01', updatedAt: '2026-01-01' }],
-      isLoading: false,
-    })
-    const { user, modal } = await openOrderModal()
-    await user.type(within(modal).getByPlaceholderText('0'), '10')
-    await user.type(within(modal).getByPlaceholderText('0.00'), '5')
-
-    const saveDraftBtn = within(modal).getByRole('button', { name: 'Save draft' })
-    expect(saveDraftBtn).toBeDisabled()
-    await user.click(saveDraftBtn)
-    expect(mockCreateOrderMutate).not.toHaveBeenCalled()
-  })
-
-  it('multi-location client + a valid active location selected — submits, with locationId in the payload', async () => {
-    mockUseClient.mockReturnValue({ data: { ...mockClient, multiLocationEnabled: true }, isLoading: false, isError: false })
-    mockUseClientLocations.mockReturnValue({
-      data: [{ id: 'loc-a', clientId: 'client-1', name: 'Hamra Branch', address: null, phone: null, notes: null, isActive: true, createdAt: '2026-01-01', updatedAt: '2026-01-01' }],
-      isLoading: false,
-    })
-    const { user, modal } = await openOrderModal()
-    await user.type(within(modal).getByPlaceholderText('0'), '10')
-    await user.type(within(modal).getByPlaceholderText('0.00'), '5')
-    await user.selectOptions(locationSelect(modal), 'loc-a')
-
-    const saveDraftBtn = within(modal).getByRole('button', { name: 'Save draft' })
-    expect(saveDraftBtn).toBeEnabled()
-    await user.click(saveDraftBtn)
-
-    expect(mockCreateOrderMutate).toHaveBeenCalled()
-    const [body] = mockCreateOrderMutate.mock.calls[0]
-    expect(body.locationId).toBe('loc-a')
-  })
-
-  it('a deactivated-only location list behaves exactly like zero locations — selector hidden, submission optional', async () => {
-    mockUseClient.mockReturnValue({ data: { ...mockClient, multiLocationEnabled: true }, isLoading: false, isError: false })
-    mockUseClientLocations.mockReturnValue({
-      data: [{ id: 'loc-old', clientId: 'client-1', name: 'Old Closed Branch', address: null, phone: null, notes: null, isActive: false, createdAt: '2026-01-01', updatedAt: '2026-01-01' }],
-      isLoading: false,
-    })
-    const { user, modal } = await openOrderModal()
-    expect(within(modal).queryByText(/^Location/)).not.toBeInTheDocument()
-
-    await user.type(within(modal).getByPlaceholderText('0'), '10')
-    await user.type(within(modal).getByPlaceholderText('0.00'), '5')
-    await user.click(within(modal).getByRole('button', { name: 'Save draft' }))
-    expect(mockCreateOrderMutate).toHaveBeenCalled()
+    expect(await screen.findByText('New order page ?clientId=client-1')).toBeInTheDocument()
   })
 })
 
