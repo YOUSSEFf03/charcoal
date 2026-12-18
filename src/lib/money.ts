@@ -17,6 +17,22 @@ export function roundDp(n: number, dp = 2): number {
 }
 
 /**
+ * Unit price to SEND: at least 2 decimals, up to 6. Never cut to cents, or
+ * $0.134/kg is invoiced as $0.13.
+ */
+export function unitPriceString(n: number): string {
+  const s = n.toFixed(6).replace(/0+$/, '')
+  const decimals = s.length - s.indexOf('.') - 1
+  return n.toFixed(Math.max(2, decimals))
+}
+
+/** Unit price to SHOW: 2 decimals, or 3 when the price has them (1.10, 0.134). */
+export function formatUnitPrice(v: string | number): string {
+  const n = roundDp(Number(v), 3)
+  return n.toFixed(Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 ? 2 : 3)
+}
+
+/**
  * Format a money value as a sign-aware, comma-grouped USD string.
  * Accepts a Decimal-string (as returned by the API), a plain number, or
  * null/undefined. Negative values render as "-$X", never "$-X".

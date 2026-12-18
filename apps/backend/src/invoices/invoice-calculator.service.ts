@@ -4,6 +4,16 @@ import Decimal from 'decimal.js';
 import { PrismaService } from '../prisma/prisma.service';
 import { InvoiceLineDto } from './dto/invoice-line.dto';
 
+/**
+ * A unit price as stored on an invoice line: at least 2 decimals, up to 6.
+ * Rounding it to cents made the line wrong: 12,000 LBP/kg is $0.134003, and
+ * 500 kg × $0.13 is $65.00 instead of $67.00. Line totals are still cents.
+ */
+export function unitPriceString(price: Decimal.Value): string {
+  const p = new Decimal(price).toDecimalPlaces(6);
+  return p.toFixed(Math.max(2, p.decimalPlaces()));
+}
+
 /** Enriched BAG line stored in invoice.lines JSONB. */
 export interface EnrichedBagLine {
   saleUnit: 'BAG';
@@ -64,7 +74,7 @@ export class InvoiceCalculatorService {
           saleUnit: 'KG' as const,
           kgQuantity: new Decimal(line.kgQuantity!).toFixed(3),
           description: line.description!,
-          pricePerKg: new Decimal(line.pricePerKg!).toFixed(2),
+          pricePerKg: unitPriceString(line.pricePerKg!),
           lineTotal: lineTotal.toFixed(2),
         };
       }
@@ -77,7 +87,7 @@ export class InvoiceCalculatorService {
         bagTypeId: line.bagTypeId!,
         bagTypeName: line.bagTypeName!,
         qty: line.qty!,
-        pricePerBag: new Decimal(line.pricePerBag!).toFixed(2),
+        pricePerBag: unitPriceString(line.pricePerBag!),
         lineTotal: lineTotal.toFixed(2),
       };
     });

@@ -30,6 +30,13 @@ function fmtAmt(value: string | number | null | undefined): string {
   return Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'
 }
 
+/** Unit price: like fmtAmt, with a third decimal when the price has one (0.134). */
+function fmtPrice(value: string | number | null | undefined): string {
+  const n = Number(value)
+  if (value == null || !Number.isFinite(n)) return '—'
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 })
+}
+
 function fmtDate(iso?: string | null) { return formatDate(iso) }
 
 export default function InvoiceDetail() {
@@ -151,14 +158,14 @@ export default function InvoiceDetail() {
                           <>
                             <td>{line.description}</td>
                             <td>{line.kgQuantity} kg</td>
-                            <td>{fmtAmt(line.pricePerKg)} {invoice.currency}/kg</td>
+                            <td>{fmtPrice(line.pricePerKg)} {invoice.currency}/kg</td>
                             <td className="right">{fmtAmt(line.lineTotal)} {invoice.currency}</td>
                           </>
                         ) : (
                           <>
                             <td>{line.bagTypeName ?? line.bagTypeId}</td>
                             <td>{line.qty} bags</td>
-                            <td>{fmtAmt(line.pricePerBag)} {invoice.currency}</td>
+                            <td>{fmtPrice(line.pricePerBag)} {invoice.currency}</td>
                             <td className="right">{fmtAmt(line.lineTotal)} {invoice.currency}</td>
                           </>
                         )}

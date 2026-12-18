@@ -4,6 +4,7 @@
 
 import type { DocLang } from './i18n/docLang'
 import { unitLabel } from './i18n/docFormat'
+import { formatUnitPrice } from './money'
 import { trimQuantity } from './statementDescription'
 import { bagKg, genericBagProduct, genericProduct } from './genericProduct'
 import type { InvoiceLineItem } from './types'
@@ -13,15 +14,15 @@ export interface InvoiceLineView {
   product: string
   /** Quantity with its unit, e.g. "500 كغ" / "14 كيس". */
   quantity: string
-  /** Unit price, 2 decimals (no currency); null when the line has none (left out, never "NaN"). */
+  /** Unit price, 2 or 3 decimals (no currency); null when the line has none (left out, never "NaN"). */
   unitPrice: string | null
   /** Line total, 2 decimals (no currency). */
   total: string
 }
 
 const money2 = (n: string | number) => Number(n).toFixed(2)
-const optMoney2 = (n: string | number | null | undefined) =>
-  n === null || n === undefined || n === '' || !Number.isFinite(Number(n)) ? null : money2(n)
+const optPrice = (n: string | number | null | undefined) =>
+  n === null || n === undefined || n === '' || !Number.isFinite(Number(n)) ? null : formatUnitPrice(n)
 
 /** One invoice line split into labelled parts for the structured Arabic layout. */
 /**
@@ -35,14 +36,14 @@ export function invoiceLineView(lang: DocLang, line: InvoiceLineItem, bagKgById?
     return {
       product: genericProduct(lang),
       quantity: `${trimQuantity(line.kgQuantity)} ${unitLabel(lang, 'KG')}`,
-      unitPrice: optMoney2(line.pricePerKg),
+      unitPrice: optPrice(line.pricePerKg),
       total: money2(line.lineTotal),
     }
   }
   return {
     product: genericBagProduct(lang, bagKg(line.bagTypeId, line.bagTypeName, bagKgById)),
     quantity: `${line.qty} ${unitLabel(lang, 'BAG')}`,
-    unitPrice: optMoney2(line.pricePerBag),
+    unitPrice: optPrice(line.pricePerBag),
     total: money2(line.lineTotal),
   }
 }

@@ -1,3 +1,4 @@
+import { roundDp } from './money'
 import type { InvoicePaidLine } from './types'
 
 // Plain-text "what was sold" lines for the Dashboard Payments received and
@@ -5,7 +6,7 @@ import type { InvoicePaidLine } from './types'
 
 /** $1.10, $0.134 — at least 2 decimals, up to 3 (some kg prices have 3). */
 export function unitPrice(v: string | number | undefined | null) {
-  const n = typeof v === 'number' ? v : parseFloat(v ?? '')
+  const n = roundDp(typeof v === 'number' ? v : parseFloat(v ?? ''), 3)
   if (!Number.isFinite(n)) return ''
   const d = Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 ? 2 : 3
   return '$' + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })

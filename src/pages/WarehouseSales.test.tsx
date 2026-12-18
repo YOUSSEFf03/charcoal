@@ -108,7 +108,7 @@ vi.mock('../hooks/useUsers', () => ({
 }))
 
 vi.mock('../context/RateContext', () => ({
-  useRate: () => ({ rawRate: 89550 }),
+  useRate: () => ({ rate: '90,000', rawRate: 89550 }),
 }))
 
 async function selectRegisteredBuyer(user: ReturnType<typeof userEvent.setup>) {
@@ -192,6 +192,31 @@ describe('WarehouseSales — selling waste (waste pool)', () => {
     expect(body).toMatchObject({ fromWastePool: true, kgQuantity: 30, exitType: 'walk_in', amount: 15, currency: 'USD' })
     expect(body.lotId).toBeUndefined()
     expect(mockCreateWalkInSaleMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('walk-in customer, price in LBP: saved as dollars AND marked as dollars', async () => {
+    const user = userEvent.setup()
+    render(<WarehouseSales />)
+    await fillWaste(user, '100', '12000')
+    await user.selectOptions(screen.getByLabelText('Currency'), 'LBP')
+    await user.click(screen.getByRole('button', { name: /Record this sale/i }))
+    await waitFor(() => expect(mockCreateExitMutateAsync).toHaveBeenCalledTimes(1))
+    expect(mockCreateExitMutateAsync.mock.calls[0][0]).toMatchObject({ amount: 13.4, currency: 'USD' })
+  })
+
+  it('registered client: a $0.134 price is sent in full, not cut to $0.13', async () => {
+    const user = userEvent.setup()
+    render(<WarehouseSales />)
+    await selectRegisteredBuyer(user)
+    await fillWaste(user, '50', '0.134')
+    await user.click(screen.getByRole('button', { name: /Record this sale/i }))
+    await waitFor(() => expect(mockCreateWalkInSaleMutateAsync).toHaveBeenCalledTimes(1))
+    expect(mockCreateWalkInSaleMutateAsync.mock.calls[0][0].wasteLines[0].pricePerKg).toBe('0.134')
+  })
+
+  it('shows the rate from Settings', () => {
+    render(<WarehouseSales />)
+    expect(screen.getByText('Rate: 90,000 LL/$')).toBeInTheDocument()
   })
 
   it('a TYPED name that is a registered client is not sold as walk-in — the client gets selected instead', async () => {

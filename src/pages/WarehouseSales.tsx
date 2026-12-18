@@ -7,7 +7,7 @@ import { api } from '../lib/api'
 import { useCashReceivers } from '../hooks/useUsers'
 import { useCreateWalkInSale } from '../hooks/useWalkInSales'
 import { useRate } from '../context/RateContext'
-import { roundDp } from '../lib/money'
+import { formatUnitPrice, roundDp, unitPriceString } from '../lib/money'
 import { toDateOnlyString, currentWeekToDateRange } from '../lib/date'
 import { randomUUID } from '../lib/uuid'
 
@@ -41,6 +41,12 @@ function fmtCcy(amount: string | number | null | undefined, currency?: string | 
   const n = typeof amount === 'number' ? amount : parseFloat(amount)
   if (!Number.isFinite(n)) return '—'
   return currency === 'LBP' ? `LL ${n.toLocaleString()}` : `$${n.toFixed(2)}`
+}
+
+/** Like fmtCcy, for a unit price: $0.134 keeps its third decimal. */
+function fmtPrice(price: string | number | null | undefined, currency?: string | null) {
+  if (price == null || currency === 'LBP' || !Number.isFinite(Number(price))) return fmtCcy(price, currency)
+  return `$${formatUnitPrice(price)}`
 }
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
@@ -477,7 +483,7 @@ export default function WarehouseSales() {
             bagTypeId: ln.bagTypeId,
             bagTypeName: bt?.name ?? 'Bag',
             quantity: d.quantity,
-            pricePerBag: (parseFloat(ln.price) || 0).toFixed(2),
+            pricePerBag: unitPriceString(parseFloat(ln.price) || 0),
             currency: ln.curr,
           })
         }
@@ -566,7 +572,7 @@ export default function WarehouseSales() {
               date: saleDate,
               recipient: buyerName,
               reason: notes || undefined,
-              ...(lineAmt > 0 ? { amount: lineAmt, currency: ln.curr } : {}),
+              ...(lineAmt > 0 ? { amount: lineAmt, currency: 'USD' as const } : {}),
               ...(receiverId ? { collectedById: receiverId } : {}),
               // Same one-per-submission key used for the registered-client
               // branches below — each FIFO draw still fingerprints uniquely
@@ -605,7 +611,7 @@ export default function WarehouseSales() {
             date: saleDate,
             wasteLines: [{
               kgQuantity: kgNum.toFixed(3),
-              pricePerKg: (parseFloat(kgPrice) || 0).toFixed(2),
+              pricePerKg: unitPriceString(parseFloat(kgPrice) || 0),
               currency:   kgCurr,
             }],
             ...(usdNum > 0 ? { receivedUsd: usdNum.toFixed(2) } : {}),
@@ -639,7 +645,7 @@ export default function WarehouseSales() {
           date:      saleDate,
           recipient: buyerName,
           reason:    notes || undefined,
-          ...(kgAmt > 0 ? { amount: kgAmt, currency: kgCurr } : {}),
+          ...(kgAmt > 0 ? { amount: kgAmt, currency: 'USD' as const } : {}),
           ...(receiverId ? { collectedById: receiverId } : {}),
           idempotencyKey: saleIdempotencyKey,
         })
@@ -671,7 +677,7 @@ export default function WarehouseSales() {
               lotId:       lot.id,
               kgQuantity:  kgNum.toFixed(3),
               description,
-              pricePerKg:  (parseFloat(kgPrice) || 0).toFixed(2),
+              pricePerKg:  unitPriceString(parseFloat(kgPrice) || 0),
               currency:    kgCurr,
             }],
             ...(usdNum > 0 ? { receivedUsd: usdNum.toFixed(2) } : {}),
@@ -706,7 +712,7 @@ export default function WarehouseSales() {
           date:      saleDate,
           recipient: buyerName,
           reason:    notes || undefined,
-          ...(kgAmt > 0 ? { amount: kgAmt, currency: kgCurr } : {}),
+          ...(kgAmt > 0 ? { amount: kgAmt, currency: 'USD' as const } : {}),
           ...(receiverId ? { collectedById: receiverId } : {}),
           idempotencyKey: saleIdempotencyKey,
         })
@@ -757,7 +763,7 @@ export default function WarehouseSales() {
     <>
       <Topbar title="Warehouse sales">
         <span style={{ fontSize: 12, color: 'var(--text3)', fontFamily: "'IBM Plex Mono', monospace" }}>
-          Rate: 89,550 LL/$
+          Rate: {rateCtx.rate} LL/$
         </span>
       </Topbar>
 
@@ -1521,7 +1527,7 @@ export default function WarehouseSales() {
                         {line.pricePerKg && (
                           <div className="panel-row">
                             <span className="panel-row-label">Unit price (/ kg)</span>
-                            <span className="panel-row-value">{fmtCcy(line.pricePerKg, selectedExit.currency)}</span>
+                            <span className="panel-row-value">{fmtPrice(line.pricePerKg, selectedExit.currency)}</span>
                           </div>
                         )}
                         {line.lineTotal != null && (
@@ -1554,7 +1560,7 @@ export default function WarehouseSales() {
                         {line.pricePerBag != null && (
                           <div className="panel-row">
                             <span className="panel-row-label">Unit price (/ bag)</span>
-                            <span className="panel-row-value">{fmtCcy(line.pricePerBag, selectedExit.currency)}</span>
+                            <span className="panel-row-value">{fmtPrice(line.pricePerBag, selectedExit.currency)}</span>
                           </div>
                         )}
                         {line.lineTotal != null && (

@@ -40,7 +40,7 @@ describe('WalkInSalesService (BUG-3 + BUG-4)', () => {
         if (l.saleUnit === 'KG') {
           const lineTotal = parseFloat(l.kgQuantity) * parseFloat(l.pricePerKg);
           subtotal += lineTotal;
-          return { saleUnit: 'KG', kgQuantity: parseFloat(l.kgQuantity).toFixed(3), description: l.description, pricePerKg: parseFloat(l.pricePerKg).toFixed(2), lineTotal: lineTotal.toFixed(2) };
+          return { saleUnit: 'KG', kgQuantity: parseFloat(l.kgQuantity).toFixed(3), description: l.description, pricePerKg: l.pricePerKg, lineTotal: lineTotal.toFixed(2) };
         }
         const lineTotal = parseFloat(l.pricePerBag) * l.qty;
         subtotal += lineTotal;
@@ -475,6 +475,18 @@ describe('WalkInSalesService (BUG-3 + BUG-4)', () => {
     expect(invData.total).toBe('112500000.00');
     const lines = invData.lines as any[];
     expect(lines[0].pricePerKg).toBe('225000.00'); // 2.50 × 90000
+  });
+
+  it('a price in LBP is not rounded to cents before multiplying (500 kg x 12,000 LL = $67.00, not $65.00)', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ id: 'u1', clerkId });
+    mockPrisma.client.findUnique.mockResolvedValue({ id: clientId, name: 'Acme', currency: 'USD' });
+    settings.getExchangeRate.mockResolvedValue(89550);
+    const tx = makeTx();
+    mockPrisma.$transaction.mockImplementation(async (cb: any) => cb(tx));
+    await service.create(kgDto({ kgLines: [{ lotId, kgQuantity: '500.000', description: 'x', pricePerKg: '12000.00', currency: 'LBP' }] }), clerkId);
+    const inv = tx.invoice.create.mock.calls[0][0].data;
+    expect(inv).toMatchObject({ currency: 'USD', total: '67.00' });
+    expect((inv.lines as any[])[0]).toMatchObject({ pricePerKg: '0.134003', lineTotal: '67.00' });
   });
 
   it('Phase 4 — rejects when both bags and kgLines are absent/empty', async () => {

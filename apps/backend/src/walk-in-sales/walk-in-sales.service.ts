@@ -8,7 +8,7 @@ import { Currency, Prisma } from '@prisma/client';
 import { createHash } from 'crypto';
 import Decimal from 'decimal.js';
 import { PrismaService } from '../prisma/prisma.service';
-import { InvoiceCalculatorService } from '../invoices/invoice-calculator.service';
+import { InvoiceCalculatorService, unitPriceString } from '../invoices/invoice-calculator.service';
 import { PaymentAllocationService } from '../invoices/payment-allocation.service';
 import { SettingsService } from '../settings/settings.service';
 import { LedgerWriteService } from '../ledger/ledger-write.service';
@@ -232,7 +232,7 @@ export class WalkInSalesService {
         bagTypeId:   b.bagTypeId,
         bagTypeName: b.bagTypeName,
         qty:         b.quantity,
-        pricePerBag: priceInClientCcy.toFixed(2),
+        pricePerBag: unitPriceString(priceInClientCcy),
       };
     });
 
@@ -243,7 +243,7 @@ export class WalkInSalesService {
         saleUnit:    'KG' as const,
         kgQuantity:  k.kgQuantity,
         description: k.description,
-        pricePerKg:  priceInClientCcy.toFixed(2),
+        pricePerKg:  unitPriceString(priceInClientCcy),
       };
     });
 
@@ -254,7 +254,7 @@ export class WalkInSalesService {
         saleUnit:    'KG' as const,
         kgQuantity:  w.kgQuantity,
         description: w.description?.trim() || WASTE_LINE_DESCRIPTION,
-        pricePerKg:  priceInClientCcy.toFixed(2),
+        pricePerKg:  unitPriceString(priceInClientCcy),
       };
     });
     // Same positivity rule as KG lines (a non-positive kg would ADD waste to the
