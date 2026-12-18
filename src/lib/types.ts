@@ -42,7 +42,8 @@ export type OrderStatus =
   | 'partially_delivered'
   | 'delivered'
   | 'invoiced'
-  | 'paid';
+  | 'paid'
+  | 'returned';
 
 export type ShipmentStatus = 'pending' | 'loaded' | 'delivered' | 'returned' | 'cancelled';
 
@@ -993,6 +994,8 @@ export interface ClientOrderListItem extends ClientOrderBase {
   client: Pick<Client, 'id' | 'name'>;
   bagType: { id: string; name: string; nominalKg: string } | null;
   location: { id: string; name: string } | null;
+  /** How many returns were recorded (GET /orders only). */
+  _count?: { returns: number };
 }
 
 /**
@@ -1027,6 +1030,45 @@ export interface ClientOrderDetail extends ClientOrderBase {
   bagLines: OrderBagLine[];
   shipments: Shipment[];
   invoices: Invoice[];
+  /** Newest first. */
+  returns?: OrderReturn[];
+  /** Set when this order was given in exchange for a returned one. */
+  replacementFor?: { id: string; order: { id: string; displayId: string | null } } | null;
+}
+
+/** One return on an order (POST /orders/:id/returns). `before` holds the old rows. */
+export interface OrderReturn {
+  id: string;
+  orderId: string;
+  replacementOrderId: string | null;
+  replacementOrder?: { id: string; displayId: string | null } | null;
+  kg: string;
+  bags: number | null;
+  damaged: boolean;
+  goodsValue: string;
+  moneyBack: string;
+  movedToReplacement: string;
+  reason: string | null;
+  before: { order: { totalKgRequested: string }; invoice: { total: string } };
+  createdBy?: { id: string; name: string };
+  createdAt: string;
+}
+
+export interface CreateOrderReturnDto {
+  idempotencyKey: string;
+  /** Bags for a bag order, kg otherwise. */
+  quantity: string;
+  damaged?: boolean;
+  moneyBack?: string;
+  reason?: string;
+  replacement?: {
+    charcoalType: string;
+    grade: string;
+    bagTypeId?: string;
+    quantity: string;
+    price: string;
+    supplierName?: string;
+  };
 }
 
 export interface CreateOrderBagLineDto {

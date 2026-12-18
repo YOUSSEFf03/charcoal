@@ -14,6 +14,8 @@ import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagg
 import { OrderStatus } from '@prisma/client';
 import { ParseLimitPipe, ParsePagePipe } from '../common/pipes/pagination.pipes';
 import { OrdersService } from './orders.service';
+import { OrderReturnsService } from './order-returns.service';
+import { CreateOrderReturnDto } from './dto/create-order-return.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ChangeOrderDateDto } from './dto/change-order-date.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
@@ -25,7 +27,10 @@ import { ClerkUser } from '../auth/clerk.strategy';
 @ApiBearerAuth()
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    private readonly orderReturns: OrderReturnsService,
+  ) {}
 
   @ApiOperation({ summary: 'List orders (paginated)' })
   @ApiResponse({ status: 200, description: 'OK' })
@@ -126,6 +131,20 @@ export class OrdersController {
     @CurrentUser() user: ClerkUser,
   ) {
     return this.ordersService.changeDate(id, dto.date, user.userId);
+  }
+
+  @ApiOperation({ summary: 'Return all or part of a delivered order, optionally replacing it with a new order' })
+  @ApiResponse({ status: 201, description: 'Return recorded' })
+  @ApiResponse({ status: 400, description: 'Quantity/amount not possible, or not enough stock for the replacement' })
+  @ApiResponse({ status: 404, description: 'Order not found' })
+  @Post(':id/returns')
+  @Roles('owner')
+  createReturn(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateOrderReturnDto,
+    @CurrentUser() user: ClerkUser,
+  ) {
+    return this.orderReturns.create(id, dto, user.userId);
   }
 
   @ApiOperation({ summary: 'Generate (or return existing) invoice for a delivered order' })

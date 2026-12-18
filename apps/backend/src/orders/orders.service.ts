@@ -77,6 +77,7 @@ export class OrdersService {
           client: { select: { id: true, name: true } },
           bagType: { select: { id: true, name: true, nominalKg: true } },
           location: { select: { id: true, name: true } },
+          _count: { select: { returns: true } },
           // Only on request (withInvoices=1): the order's live invoice(s) with
           // lines, total and payment status. The plain Orders list stays light.
           ...(opts.withInvoices
@@ -224,6 +225,14 @@ export class OrdersService {
         shipments: { include: { bags: { include: { bagType: true } } } },
         orderBagLines: { include: { bagType: true } },
         invoices: true,
+        returns: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            createdBy: { select: { id: true, name: true } },
+            replacementOrder: { select: { id: true, displayId: true } },
+          },
+        },
+        replacementFor: { select: { id: true, order: { select: { id: true, displayId: true } } } },
       },
     });
     if (!order) {
@@ -554,6 +563,12 @@ export class OrdersService {
     // what actually closes that race.
     if (['delivered', 'invoiced', 'paid'].includes(order.status)) {
       return order;
+    }
+    if (order.status === 'returned') {
+      throw new ConflictException({
+        error: 'This order was returned and cannot be delivered again. Create a new order.',
+        code: 'CONFLICT',
+      });
     }
 
     // Resolve caller before opening a transaction — needed to stamp

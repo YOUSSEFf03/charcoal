@@ -228,13 +228,15 @@ export class PackedStockService {
   async getFifoDraw(
     bagTypeId: string,
     quantity: number,
+    /** Pass the open transaction to also see stock it has just put back. */
+    db: Prisma.TransactionClient = this.prisma,
   ): Promise<{
     draws: { packedStockId: string; quantity: number }[];
     fulfilled: boolean;
     requested: number;
     available: number;
   }> {
-    const records = await this.prisma.packedStock.findMany({
+    const records = await db.packedStock.findMany({
       where: { bagTypeId },
       orderBy: PACKED_STOCK_FIFO_ORDER_BY,
       select: { id: true, quantity: true, reservedQuantity: true },

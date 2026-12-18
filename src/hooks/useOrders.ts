@@ -7,6 +7,8 @@ import type {
   ClientOrderDetail,
   CreateOrderDto,
   UpdateOrderDto,
+  CreateOrderReturnDto,
+  OrderReturn,
   DeliveryQueueOrderItem,
   PaginatedResponse,
   InvoicePaidLine,
@@ -162,6 +164,23 @@ export function useChangeOrderDate() {
     },
     // The date shows up in orders, invoices, statements, balances, stock and
     // every report, so refresh everything rather than list each key.
+    onSuccess: () => { qc.invalidateQueries() },
+  })
+}
+
+/**
+ * Return all or part of a delivered order, optionally with a replacement.
+ * @returns mutation accepting { id, body: CreateOrderReturnDto }
+ * POST /orders/:id/returns
+ */
+export function useCreateOrderReturn() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: CreateOrderReturnDto }) => {
+      const res = await api.post<OrderReturn>(`/orders/${id}/returns`, body)
+      return res.data
+    },
+    // Touches orders, invoices, payments, stock, balances and reports.
     onSuccess: () => { qc.invalidateQueries() },
   })
 }

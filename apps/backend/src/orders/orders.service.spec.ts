@@ -503,7 +503,7 @@ describe('OrdersService', () => {
 
       await service.markDelivered(orderId, clerkUserId);
 
-      expect(mockPackedStockService.getFifoDraw).toHaveBeenCalledWith('bt-10', 10);
+      expect(mockPackedStockService.getFifoDraw).toHaveBeenCalledWith('bt-10', 10, expect.anything());
       expect(tx._packed[0]).toMatchObject({ quantity: 40 });
       expect(tx.stockExit.create).toHaveBeenCalledTimes(1);
       expect(tx.stockExit.create.mock.calls[0][0].data).toMatchObject({
@@ -566,7 +566,7 @@ describe('OrdersService', () => {
 
       await service.markDelivered(orderId, clerkUserId);
 
-      expect(mockPackedStockService.getFifoDraw).toHaveBeenCalledWith(bagTypeId, expectedQty);
+      expect(mockPackedStockService.getFifoDraw).toHaveBeenCalledWith(bagTypeId, expectedQty, expect.anything());
       expect(tx._packed[0]).toMatchObject({ quantity: 100 - expectedQty });
     });
 
@@ -1065,6 +1065,7 @@ describe('OrdersService', () => {
         client: { select: { id: true, name: true } },
         bagType: { select: { id: true, name: true, nominalKg: true } },
         location: { select: { id: true, name: true } },
+        _count: { select: { returns: true } },
       });
     });
 
@@ -1382,6 +1383,14 @@ describe('OrdersService', () => {
           shipments: { include: { bags: { include: { bagType: true } } } },
           orderBagLines: { include: { bagType: true } },
           invoices: true,
+          returns: {
+            orderBy: { createdAt: 'desc' },
+            include: {
+              createdBy: { select: { id: true, name: true } },
+              replacementOrder: { select: { id: true, displayId: true } },
+            },
+          },
+          replacementFor: { select: { id: true, order: { select: { id: true, displayId: true } } } },
         },
       });
     });

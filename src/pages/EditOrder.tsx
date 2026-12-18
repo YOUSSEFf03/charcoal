@@ -21,6 +21,7 @@ function orderStatusMeta(s: OrderStatus): { cls: string; label: string } {
     case 'delivered': return { cls: 'badge-green', label: 'Delivered' }
     case 'invoiced': return { cls: 'badge-amber', label: 'Invoiced' }
     case 'paid': return { cls: 'badge-green', label: 'Paid' }
+    case 'returned': return { cls: 'badge-red', label: 'Returned' }
     default: return { cls: 'badge-gray', label: s }
   }
 }

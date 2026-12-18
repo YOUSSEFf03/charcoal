@@ -19,11 +19,11 @@ const PERIODS: { id: Period; label: string }[] = [
   { id: 'custom', label: 'Custom' },
 ]
 
-type PayState = 'paid' | 'partly' | 'unpaid' | 'no_invoice'
+type PayState = 'paid' | 'partly' | 'unpaid' | 'no_invoice' | 'returned'
 type PayFilter = 'all' | 'unpaid' | 'paid'
 
-const PAY_LABEL: Record<PayState, string> = { paid: 'Paid', partly: 'Partly paid', unpaid: 'Unpaid', no_invoice: 'Not delivered' }
-const PAY_BADGE: Record<PayState, string> = { paid: 'badge-green', partly: 'badge-amber', unpaid: 'badge-red', no_invoice: 'badge-gray' }
+const PAY_LABEL: Record<PayState, string> = { paid: 'Paid', partly: 'Partly paid', unpaid: 'Unpaid', no_invoice: 'Not delivered', returned: 'Returned' }
+const PAY_BADGE: Record<PayState, string> = { paid: 'badge-green', partly: 'badge-amber', unpaid: 'badge-red', no_invoice: 'badge-gray', returned: 'badge-red' }
 
 const mono = "'IBM Plex Mono',monospace"
 
@@ -38,6 +38,7 @@ function dayTitle(iso: string) {
 
 /** Invoice total; an order with no invoice yet (not delivered) = its own kg/bags × price estimate. */
 function orderAmount(o: OrderWithInvoices) {
+  if (o.status === 'returned') return 0
   if (o.invoices.length > 0) return o.invoices.reduce((s, i) => s + parseFloat(i.total), 0)
   return parseFloat(String(o.totalKgRequested)) * parseFloat(String(o.pricePerBag)) / (o.bagType ? parseFloat(o.bagType.nominalKg) || 1 : 1)
 }
@@ -47,6 +48,7 @@ function orderPaid(o: OrderWithInvoices) {
 }
 
 function payState(o: OrderWithInvoices): PayState {
+  if (o.status === 'returned') return 'returned'
   if (o.invoices.length === 0) return 'no_invoice'
   const total = orderAmount(o)
   const paid = orderPaid(o)
@@ -280,6 +282,7 @@ function DayGroup({ day, list, cell, onOpen }: {
             </td>
             <td style={cell}>
               <span className={`badge ${PAY_BADGE[state]}`}>{PAY_LABEL[state]}</span>
+              {state !== 'returned' && !!o._count?.returns && <div style={{ fontSize: 11.5, color: 'var(--red)', marginTop: 3 }}>part returned</div>}
               {state === 'partly' && (
                 <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 3, fontFamily: mono }}>{formatUsd(total - paid)} left</div>
               )}

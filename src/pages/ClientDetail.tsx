@@ -73,7 +73,7 @@ function fmtDateTime(iso?: string | null) { return formatDateTime(iso, { day: '2
 function shortDate(s: string) { return String(s).split(' ').slice(0, 2).join(' ') }
 
 function statusBadge(s: string) {
-  const map: Record<string, string> = { paid: 'badge-green', partially_paid: 'badge-amber', partial: 'badge-amber', issued: 'badge-blue', unpaid: 'badge-red', draft: 'badge-gray', cancelled: 'badge-gray', delivered: 'badge-green' }
+  const map: Record<string, string> = { paid: 'badge-green', partially_paid: 'badge-amber', partial: 'badge-amber', issued: 'badge-blue', unpaid: 'badge-red', draft: 'badge-gray', cancelled: 'badge-gray', delivered: 'badge-green', returned: 'badge-red' }
   return <span className={`badge ${map[s] ?? 'badge-gray'}`}>{s.charAt(0).toUpperCase() + s.slice(1).replace('_', ' ')}</span>
 }
 
@@ -340,7 +340,7 @@ export default function ClientDetail() {
     const pricePerUnit = parseFloat(o.pricePerBag)
     const nominalKg = o.bagType ? parseFloat(o.bagType.nominalKg) : 1
     const bagCount = isBag && nominalKg > 0 ? Math.round(totalKg / nominalKg) : 0
-    const orderTotal = isBag && nominalKg > 0
+    const orderTotal = o.status === 'returned' ? 0 : isBag && nominalKg > 0
       ? bagCount * pricePerUnit
       : totalKg * pricePerUnit
     return {
@@ -1424,7 +1424,7 @@ export default function ClientDetail() {
                 <input placeholder="Search order or charcoal…" value={ordQ} onChange={e => setOrdQ(e.target.value)} />
               </div>
               <div className="seg">
-                {[['all', 'All'], ['confirmed', 'Confirmed'], ['partially_delivered', 'In delivery'], ['delivered', 'Delivered'], ['invoiced', 'Invoiced'], ['paid', 'Paid'], ['draft', 'Draft']].map(([k, lbl]) => (
+                {[['all', 'All'], ['confirmed', 'Confirmed'], ['partially_delivered', 'In delivery'], ['delivered', 'Delivered'], ['invoiced', 'Invoiced'], ['paid', 'Paid'], ['draft', 'Draft'], ['returned', 'Returned']].map(([k, lbl]) => (
                   <div key={k} className={`seg-opt ${ordStatus === k ? 'sel' : ''}`} onClick={() => setOrdStatus(k)}>{lbl}</div>
                 ))}
               </div>

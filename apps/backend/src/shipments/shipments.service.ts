@@ -427,7 +427,7 @@ export class ShipmentsService {
     // for the subsequent plan to be concurrency-safe.
     await tx.$queryRaw(Prisma.sql`SELECT id FROM "packed_stocks" WHERE "bagTypeId" = ${bagTypeId} FOR UPDATE`);
 
-    const plan = await this.packedStockService.getFifoDraw(bagTypeId, quantity);
+    const plan = await this.packedStockService.getFifoDraw(bagTypeId, quantity, tx);
     if (!plan.fulfilled) {
       // Resolve the human-readable bag type name for the error message —
       // only on this (rare) failure path, so the happy path never pays for

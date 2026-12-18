@@ -8,6 +8,7 @@ import { formatUsd } from '../lib/money'
 import { formatDate, toDateOnlyString } from '../lib/date'
 import { DeliveryReceiptActionDialog } from '../components/share/DeliveryReceiptActionDialog'
 import { InvoiceActionDialog } from '../components/share/InvoiceActionDialog'
+import { ReturnOrderDialog } from '../components/orders/ReturnOrderDialog'
 
 function orderStatusMeta(s: OrderStatus): { cls: string; label: string } {
   switch (s) {
@@ -17,6 +18,7 @@ function orderStatusMeta(s: OrderStatus): { cls: string; label: string } {
     case 'delivered': return { cls: 'badge-green', label: 'Delivered' }
     case 'invoiced': return { cls: 'badge-amber', label: 'Invoiced' }
     case 'paid': return { cls: 'badge-green', label: 'Paid' }
+    case 'returned': return { cls: 'badge-red', label: 'Returned' }
     default: return { cls: 'badge-gray', label: s }
   }
 }
@@ -46,6 +48,7 @@ export default function OrderDetail() {
   // Print / PDF / Share buttons open a dialog (language + action + contact); nothing is remembered between opens.
   const [receiptDialogOpen, setReceiptDialogOpen] = useState(false)
   const [invoiceDialogOpen, setInvoiceDialogOpen] = useState(false)
+  const [returnOpen, setReturnOpen] = useState(false)
   // null = dialog closed; otherwise the date being picked (YYYY-MM-DD)
   const [newDate, setNewDate] = useState<string | null>(null)
   const [dateError, setDateError] = useState('')
@@ -113,11 +116,17 @@ export default function OrderDetail() {
         ? order.bagLines.reduce((s, l) => s + l.quantity, 0)
         : order.bagType ? Math.round(totalKg / parseFloat(order.bagType.nominalKg)) : 0)
     : 0
-  const totalAmount = isBagOrder ? totalBags * pricePerUnit : totalKg * pricePerUnit
-  const invoice = order.invoices[0]
+  const isReturned = order.status === 'returned'
+  const totalAmount = isReturned ? 0 : isBagOrder ? totalBags * pricePerUnit : totalKg * pricePerUnit
+  const invoice = order.invoices.find(i => i.status !== 'cancelled') ?? order.invoices[0]
   const invoiceTotal = invoice ? parseFloat(invoice.total) : 0
   const invoicePaid = invoice ? parseFloat(invoice.paidAmount) : 0
-  const outstanding = invoiceTotal - invoicePaid
+  const outstanding = invoice?.status === 'cancelled' ? 0 : invoiceTotal - invoicePaid
+  const returns = order.returns ?? []
+  // Old shipment orders are not supported by the returns endpoint.
+  const canReturn = ['delivered', 'invoiced', 'paid'].includes(order.status)
+    && !!invoice && !['draft', 'cancelled'].includes(invoice.status)
+    && order.shipments.every(s => s.status === 'cancelled')
 
   return (
     <>
@@ -125,7 +134,12 @@ export default function OrderDetail() {
         <button className="btn" onClick={() => setReceiptDialogOpen(true)}>
           <i className="ti ti-file-invoice" style={{ fontSize: 15 }} /> Print Delivery Receipt
         </button>
-        {invoice && (
+        {canReturn && (
+          <button className="btn" onClick={() => setReturnOpen(true)}>
+            <i className="ti ti-arrow-back-up" style={{ fontSize: 15 }} /> Return / Replace
+          </button>
+        )}
+        {invoice && invoice.status !== 'cancelled' && (
           <button className="btn" onClick={() => setInvoiceDialogOpen(true)}>
             <i className="ti ti-printer" style={{ fontSize: 15 }} /> Print invoice
           </button>
@@ -149,7 +163,7 @@ export default function OrderDetail() {
             {deleteOrder.isPending ? 'Deleting…' : 'Delete'}
           </button>
         )}
-        {!['delivered', 'invoiced', 'paid'].includes(order.status) && (
+        {!['delivered', 'invoiced', 'paid', 'returned'].includes(order.status) && (
           <button
             className="btn primary"
             disabled={markDelivered.isPending}
@@ -187,6 +201,10 @@ export default function OrderDetail() {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
               <span className={`badge ${statusMeta.cls}`}>{statusMeta.label}</span>
+              {!isReturned && returns.length > 0 && <span className="badge badge-red">Part returned</span>}
+              {order.replacementFor && (
+                <Link to={`/orders/${order.replacementFor.order.id}`} style={{ fontSize: 12.5 }}>Replacement for {order.replacementFor.order.displayId}</Link>
+              )}
             </div>
             <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: -0.5 }} title={order.id}>{orderDisplay} · {order.client.name}</h1>
             <div className="page-header-meta">
@@ -287,6 +305,36 @@ export default function OrderDetail() {
               </div>
             </div>
 
+            {/* Returns */}
+            {returns.length > 0 && (
+              <div className="card">
+                <div className="card-head">
+                  <div className="card-title"><i className="ti ti-arrow-back-up" /> Returns</div>
+                </div>
+                {returns.map(r => (
+                  <div key={r.id} style={{ padding: '12px 18px', borderTop: '1px solid var(--border)', fontSize: 13, lineHeight: 1.6, color: 'var(--text2)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                      <b style={{ fontWeight: 600, color: 'var(--text)' }}>
+                        {r.bags != null ? `${r.bags} bags` : `${parseFloat(r.kg).toLocaleString()} kg`} returned{r.damaged ? ' (damaged, to waste)' : ''}
+                      </b>
+                      <span style={{ color: 'var(--text3)', whiteSpace: 'nowrap' }}>{formatDate(r.createdAt)}</span>
+                    </div>
+                    <div>
+                      Before: {parseFloat(r.before.order.totalKgRequested).toLocaleString()} kg, invoice {formatUsd(r.before.invoice.total)}. The invoice went down by {formatUsd(r.goodsValue)}.
+                    </div>
+                    {parseFloat(r.moneyBack) > 0 && <div>{formatUsd(r.moneyBack)} given back by hand.</div>}
+                    {r.replacementOrder && (
+                      <div>
+                        Replaced by <Link to={`/orders/${r.replacementOrder.id}`}>{r.replacementOrder.displayId}</Link>
+                        {parseFloat(r.movedToReplacement) > 0 && ` (${formatUsd(r.movedToReplacement)} already paid moved to it)`}
+                      </div>
+                    )}
+                    <div style={{ color: 'var(--text3)' }}>{[r.reason, r.createdBy?.name].filter(Boolean).join(' · ')}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Shipments */}
             <div className="card">
               <div className="card-head">
@@ -372,7 +420,7 @@ export default function OrderDetail() {
             <div className="card">
               <div className="card-head">
                 <div className="card-title"><i className="ti ti-receipt" /> Invoice &amp; payment</div>
-                {invoice && (
+                {invoice && invoice.status !== 'cancelled' && (
                   <button className="card-action" onClick={() => setInvoiceDialogOpen(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                     <i className="ti ti-arrow-up-right" style={{ fontSize: 12 }} /> View invoice
                   </button>
@@ -429,6 +477,18 @@ export default function OrderDetail() {
           onClose={() => setInvoiceDialogOpen(false)}
           invoiceId={invoice.id}
           displayId={invoice.displayId}
+        />
+      )}
+
+      {returnOpen && (
+        <ReturnOrderDialog
+          order={order}
+          onClose={() => setReturnOpen(false)}
+          onDone={(message, replacementOrderId) => {
+            setReturnOpen(false)
+            showToast(message)
+            if (replacementOrderId) navigate(`/orders/${replacementOrderId}`)
+          }}
         />
       )}
 

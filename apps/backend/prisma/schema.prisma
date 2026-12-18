@@ -70,6 +70,8 @@ enum OrderStatus {
   delivered
   invoiced
   paid
+  /// Everything was brought back (see OrderReturn); its invoice is cancelled.
+  returned
 }
 
 enum ShipmentStatus {
@@ -205,6 +207,7 @@ model User {
   cashHolder               CashHolder?
   workerEntity              Worker?           @relation("WorkerUser")
   wasteEntriesCreated      WasteEntry[]       @relation("WasteEntryCreatedBy")
+  orderReturnsCreated      OrderReturn[]      @relation("OrderReturnCreatedBy")
   clientOpeningBalancesSet   ClientOpeningBalance[]   @relation("ClientOpeningBalanceSetBy")
   supplierOpeningBalancesSet SupplierOpeningBalance[] @relation("SupplierOpeningBalanceSetBy")
 
@@ -1079,12 +1082,51 @@ model ClientOrder {
   stockExits       StockExit[]
   invoices         Invoice[]
   orderBagLines    OrderBagLine[]
+  returns          OrderReturn[]    @relation("OrderReturns")
+  /// Set when this order was created as the replacement in a return.
+  replacementFor   OrderReturn?     @relation("ReplacementOrder")
 
   @@index([clientId])
   @@index([status])
   @@index([createdAt])
   @@index([locationId])
   @@map("client_orders")
+}
+
+/// One return on a delivered order (2026-12-18). The order, its invoice, stock
+/// exits and payments are corrected in place, so every report keeps working
+/// unchanged; this row is the history of what they were before.
+model OrderReturn {
+  id                 String       @id @default(uuid())
+  orderId            String
+  order              ClientOrder  @relation("OrderReturns", fields: [orderId], references: [id])
+  /// New order given in exchange; null = plain return.
+  replacementOrderId String?      @unique
+  replacementOrder   ClientOrder? @relation("ReplacementOrder", fields: [replacementOrderId], references: [id], onDelete: SetNull)
+  kg                 Decimal      @db.Decimal(10, 3)
+  /// Bag orders only.
+  bags               Int?
+  /// true = the goods went to the waste pool instead of back to stock.
+  damaged            Boolean      @default(false)
+  /// How much the old invoice went down.
+  goodsValue         Decimal      @db.Decimal(10, 2)
+  /// Given back by hand, outside the system: the client's payments went down by
+  /// this much. The receiver's cash account is deliberately not touched.
+  moneyBack          Decimal      @default(0) @db.Decimal(10, 2)
+  /// Already-paid money that moved to the replacement's invoice.
+  movedToReplacement Decimal      @default(0) @db.Decimal(10, 2)
+  reason             String?
+  /// Order, invoice, stock exits, payments and allocations as they were before.
+  before             Json
+  /// One key per dialog, so a double click is recorded once.
+  idempotencyKey     String       @unique
+  createdById        String
+  createdBy          User         @relation("OrderReturnCreatedBy", fields: [createdById], references: [id])
+  createdAt          DateTime     @default(now())
+
+  @@index([orderId])
+  @@index([createdAt])
+  @@map("order_returns")
 }
 
 model OrderBagLine {

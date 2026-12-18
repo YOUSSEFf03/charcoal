@@ -18,6 +18,7 @@ function orderStatusMeta(s: OrderStatus): { badge: string; label: string; stripe
     case 'delivered': return { badge: 'badge-green', label: 'Delivered', stripe: 'var(--accent)' }
     case 'invoiced': return { badge: 'badge-amber', label: 'Invoiced', stripe: 'var(--accent2)' }
     case 'paid': return { badge: 'badge-green', label: 'Paid', stripe: 'var(--accent)' }
+    case 'returned': return { badge: 'badge-red', label: 'Returned', stripe: 'var(--red)' }
     default: return { badge: 'badge-gray', label: s, stripe: 'var(--text3)' }
   }
 }
@@ -400,6 +401,7 @@ export default function Orders() {
                         </span>
                         <span><i className="ti ti-weight" />{parseFloat(o.totalKgRequested).toLocaleString()} kg</span>
                         <span className={`badge ${o.bagTypeId ? 'badge-blue' : 'badge-amber'}`} style={{ fontSize: 10 }}>{o.bagTypeId ? 'Bag' : 'KG'}</span>
+                        {o.status !== 'returned' && !!o._count?.returns && <span className="badge badge-red" style={{ fontSize: 10 }}>Part returned</span>}
                       </div>
                     </div>
                     <div className="order-right">
