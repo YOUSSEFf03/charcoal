@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom'
 
 // ---------------------------------------------------------------------------
 // Topbar.back is the shared primitive every page's back-navigation control is
@@ -18,14 +18,56 @@ vi.mock('../auth/UserMenu', () => ({ default: () => <div>UserMenu</div> }))
 import Topbar from './Topbar'
 
 describe('Topbar', () => {
-  it('renders the title and, with no `back` prop, no back-link', () => {
+  it('renders the title and, with no `back` prop, only the Back button', () => {
     render(
       <MemoryRouter>
         <Topbar title="Orders" />
       </MemoryRouter>,
     )
     expect(screen.getByText('Orders')).toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Go back' })])
+  })
+
+  describe('Back button', () => {
+    function Page({ name, next }: { name: string; next?: string }) {
+      const navigate = useNavigate()
+      return <><Topbar title={name} back={name === 'Order' ? { label: 'Orders', to: '/orders' } : undefined} />{next && <button onClick={() => navigate(next)}>next</button>}</>
+    }
+    function renderApp(url: string) {
+      window.history.replaceState(null, '', url)
+      render(
+        <BrowserRouter>
+          <Routes>
+            <Route path="/clients/1" element={<Page name="Client" next="/orders/o1" />} />
+            <Route path="/orders/o1" element={<Page name="Order" />} />
+            <Route path="/orders" element={<Page name="Order list" />} />
+            <Route path="/dashboard" element={<Page name="Dashboard" />} />
+          </Routes>
+        </BrowserRouter>,
+      )
+      return userEvent.setup()
+    }
+
+    it('goes to the page you came from, not the parent list', async () => {
+      const user = renderApp('/clients/1')
+      await user.click(screen.getByText('next'))
+      expect(screen.getByText('Order')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Go back' }))
+      expect(await screen.findByText('Client')).toBeInTheDocument()
+    })
+
+    it('opened in a new tab: goes to the parent list, or the dashboard', async () => {
+      const user = renderApp('/orders/o1')
+      await user.click(screen.getByRole('button', { name: 'Go back' }))
+      expect(await screen.findByText('Order list')).toBeInTheDocument()
+    })
+
+    it('inside a sub-view it closes that view', async () => {
+      const close = vi.fn()
+      render(<MemoryRouter><Topbar title="Statement" back={{ label: 'Back to client', to: close }} /></MemoryRouter>)
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Go back' }))
+      expect(close).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('back.to as a string navigates to that route (does not call it as a function)', async () => {
