@@ -4,6 +4,7 @@ import { render, cleanup, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom'
 import Layout from './Layout'
 
+vi.mock('./DriverDayPopup', () => ({ default: () => null }))
 vi.mock('./Sidebar', () => ({ default: () => null }))
 
 let nav: ReturnType<typeof useNavigate>

@@ -203,6 +203,7 @@ model User {
   handoversReceived        CashHandover[]     @relation("HandoverReceiver")
   generalExpensesAdded     GeneralExpense[]   @relation("GeneralExpenseAddedBy")
   workerCostsLogged        WorkerCost[]       @relation("WorkerCostLoggedBy")
+  workerDaysAnswered       WorkerDayAnswer[]  @relation("WorkerDayAnsweredBy")
   account                  UserAccount?
   cashHolder               CashHolder?
   workerEntity              Worker?           @relation("WorkerUser")
@@ -1427,6 +1428,10 @@ model Worker {
   updatedAt       DateTime         @updatedAt
   payments        WorkerPayment[]
   costs           WorkerCost[]
+  dayAnswers      WorkerDayAnswer[]
+  /// What a driver gets per day worked; pre-fills the daily popup. Null = the
+  /// daily wage from Settings.
+  dailyAmount     Decimal?         @db.Decimal(10, 2)
   packingSessions PackingSession[]
   fillJobs        FillJob[]
   /// Links this packing-cost entity to a real, authenticated User account so
@@ -1495,6 +1500,22 @@ model WorkerPayment {
   @@index([workerId])
   @@index([date])
   @@map("worker_payments")
+}
+
+/// One Yes/No answer per driver per day from the daily popup. "Yes" also
+/// creates a WorkerCost (daily_wage); the money lives only there.
+model WorkerDayAnswer {
+  id          String   @id @default(uuid())
+  workerId    String
+  worker      Worker   @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  date        DateTime @db.Date
+  worked      Boolean
+  createdById String
+  createdBy   User     @relation("WorkerDayAnsweredBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@unique([workerId, date])
+  @@map("worker_day_answers")
 }
 
 // Earnings ledger entry — replaces WorkerAttendance as the second earnings

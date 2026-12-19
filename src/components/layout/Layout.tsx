@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import Sidebar from './Sidebar'
+import DriverDayPopup from './DriverDayPopup'
 import { MobileNavContext } from './mobileNav'
 import './mobile.css'
 
@@ -50,6 +51,7 @@ export default function Layout() {
           <Outlet />
         </div>
       </div>
+      <DriverDayPopup />
     </MobileNavContext.Provider>
   )
 }

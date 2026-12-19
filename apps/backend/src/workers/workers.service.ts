@@ -183,7 +183,11 @@ export class WorkersService {
     return this.prisma.$transaction(async (tx) => {
       const worker = await tx.worker.update({
         where: { id },
-        data: { ...identity, ...(dto.notes !== undefined ? { notes: dto.notes } : {}) },
+        data: {
+          ...identity,
+          ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
+          ...(dto.dailyAmount !== undefined ? { dailyAmount: dto.dailyAmount } : {}),
+        },
       });
       // Keep the linked user account (e.g. a driver in Settings → Users) showing
       // the same name/phone as the Employees record.

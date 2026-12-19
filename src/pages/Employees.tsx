@@ -72,6 +72,7 @@ export default function Employees() {
   const [editName, setEditName]         = useState('')
   const [editPhone, setEditPhone]       = useState('')
   const [editNotes, setEditNotes]       = useState('')
+  const [editDailyAmount, setEditDailyAmount] = useState('')
   const [editRates, setEditRates]       = useState<Record<string, string>>({})
   const [empName, setEmpName]           = useState('')
   const [empPhone, setEmpPhone]         = useState('')
@@ -231,6 +232,7 @@ export default function Employees() {
     setEditName(w.name)
     setEditPhone(w.phone ?? '')
     setEditNotes(w.notes ?? '')
+    setEditDailyAmount(w.dailyAmount ?? '')
     const rateByBagType = new Map(w.ratesPerBagType.map(r => [r.bagTypeId, r.ratePerBag]))
     const initial: Record<string, string> = {}
     for (const bt of bagTypesQ.data ?? []) {
@@ -245,7 +247,10 @@ export default function Employees() {
     try {
       await updateWorker.mutateAsync({
         id: selectedWorker.id,
-        body: { name: editName.trim(), phone: editPhone.trim() || null, notes: editNotes.trim() || null },
+        body: {
+          name: editName.trim(), phone: editPhone.trim() || null, notes: editNotes.trim() || null,
+          ...(selectedWorker.user?.role === 'driver' ? { dailyAmount: editDailyAmount.trim() || null } : {}),
+        },
       })
       // Full replacement, not a merge (SetRatesDto/setRates()) — send every
       // bag type's rate, including ones left blank (defaults to '0'), so an
@@ -818,7 +823,7 @@ export default function Employees() {
           doc comment. */}
       {editEmpOpen && selectedWorker && (
         <div className="modal-overlay open" onClick={e => e.target === e.currentTarget && setEditEmpOpen(false)}>
-          <div className="modal" style={{ width: 440 }}>
+          <div className="modal" style={{ width: 440, maxHeight: '90vh', overflowY: 'auto' }}>
             <div className="modal-head">
               <div className="modal-title">Edit — {selectedWorker.name}</div>
               <button className="panel-close-btn" aria-label="Close" onClick={() => setEditEmpOpen(false)}>✕</button>
@@ -854,6 +859,22 @@ export default function Employees() {
                   placeholder="Any notes about this employee"
                 />
               </div>
+              {selectedWorker.user?.role === 'driver' && (
+                <div className="form-group">
+                  <label className="form-label" htmlFor="edit-daily-amount">Amount per day worked ($)</label>
+                  <span className="form-sub">Filled in by default in the daily "did the driver work?" question. Empty = the daily wage from Settings.</span>
+                  <input
+                    id="edit-daily-amount"
+                    className="form-input"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editDailyAmount}
+                    onChange={e => setEditDailyAmount(e.target.value)}
+                    placeholder="Daily wage from Settings"
+                  />
+                </div>
+              )}
               {(bagTypesQ.data ?? []).length > 0 && (
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label">Per-bag packing rates ($/bag)</label>

@@ -13,6 +13,8 @@ import {
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ParseLimitPipe, ParsePagePipe } from '../common/pipes/pagination.pipes';
 import { WorkersService } from './workers.service';
+import { DriverDaysService } from './driver-days.service';
+import { AnswerDayDto } from './dto/answer-day.dto';
 import { CreateWorkerDto } from './dto/create-worker.dto';
 import { UpdateWorkerDto } from './dto/update-worker.dto';
 import { SetRatesDto } from './dto/set-rates.dto';
@@ -29,7 +31,10 @@ import { ClerkUser } from '../auth/clerk.strategy';
 @Controller('workers')
 @Roles('owner')
 export class WorkersController {
-  constructor(private readonly workersService: WorkersService) {}
+  constructor(
+    private readonly workersService: WorkersService,
+    private readonly driverDays: DriverDaysService,
+  ) {}
 
   @ApiOperation({ summary: 'List workers (paginated)' })
   @ApiResponse({ status: 200, description: 'Worker list with computed totalOwed' })
@@ -39,6 +44,26 @@ export class WorkersController {
     @Query('limit', new ParseLimitPipe(20)) limit: number,
   ) {
     return this.workersService.findAll(page, limit);
+  }
+
+  // Must stay above ':id'.
+  @ApiOperation({ summary: 'Driver days still waiting for a Yes/No in the daily popup' })
+  @ApiResponse({ status: 200 })
+  @Get('driver-days')
+  pendingDriverDays() {
+    return this.driverDays.pending();
+  }
+
+  @ApiOperation({ summary: 'Answer the daily popup; Yes also records a daily wage' })
+  @ApiResponse({ status: 201 })
+  @ApiResponse({ status: 409, description: 'Already answered' })
+  @Post(':id/driver-days')
+  answerDriverDay(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AnswerDayDto,
+    @CurrentUser() user: ClerkUser,
+  ) {
+    return this.driverDays.answer(id, dto, user.userId);
   }
 
   @ApiOperation({ summary: 'Get a worker by ID' })

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { WorkersController } from './workers.controller';
 import { WorkersService } from './workers.service';
+import { DriverDaysService } from './driver-days.service';
 import { SettingsModule } from '../settings/settings.module';
 
 @Module({
@@ -9,7 +10,7 @@ import { SettingsModule } from '../settings/settings.module';
   // global daily-wage figure, never a second wage setting.
   imports: [SettingsModule],
   controllers: [WorkersController],
-  providers: [WorkersService],
+  providers: [WorkersService, DriverDaysService],
   exports: [WorkersService],
 })
 export class WorkersModule {}

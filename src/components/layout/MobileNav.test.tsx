@@ -6,6 +6,7 @@ import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom'
 // Phone menu (2026-12-16): the ☰ button in the Topbar opens the sidebar
 // drawer; changing page, tapping the dark background or Escape closes it.
 
+vi.mock('./DriverDayPopup', () => ({ default: () => null }))
 vi.mock('./Sidebar', () => ({
   default: ({ open }: { open?: boolean }) => <aside data-testid="sidebar" data-open={String(!!open)} />,
 }))

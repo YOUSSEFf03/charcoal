@@ -113,12 +113,13 @@ export function useDeleteWorker() {
 export function useUpdateWorker() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, body }: { id: string; body: { name?: string; phone?: string | null; notes?: string | null } }) => {
+    mutationFn: async ({ id, body }: { id: string; body: { name?: string; phone?: string | null; notes?: string | null; dailyAmount?: string | null } }) => {
       const res = await api.patch<Worker>(`/workers/${id}`, body)
       return res.data
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['workers'] })
+      qc.invalidateQueries({ queryKey: ['driver-days'] }) // amount pre-filled in the daily popup
       qc.invalidateQueries({ queryKey: ['users'] }) // name/phone sync to the linked user (e.g. a driver)
     },
   })

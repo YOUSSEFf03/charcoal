@@ -1419,6 +1419,8 @@ export interface Worker {
   totalOwed: string; // Decimal (computed: totalEarned - totalPaid)
   pieceEarned: string;    // Decimal — Σ sessionEarnings (bag-rate earnings)
   costEarned: string;     // Decimal — Σ WorkerCost.amount (earnings entries)
+  /** Driver amount per day worked (daily popup); null = the daily wage from Settings. */
+  dailyAmount?: string | null;
   notes: string | null;
   /** Linked login account (id/role only). role 'driver' = a driver added in Settings → Users. */
   user?: { id: string; role: Role } | null;
